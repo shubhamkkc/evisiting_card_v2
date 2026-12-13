@@ -286,7 +286,7 @@ export default function OwnerBusinessForm({ initialData }: { initialData: any })
         {/* Plan banner — what this card's plan allows */}
         <div style={{ background: isPaid ? "linear-gradient(135deg, #dcfce7, #f0fdf4)" : "linear-gradient(135deg, #fef3c7, #fffbeb)", border: `1px solid ${isPaid ? "#86efac" : "#fcd34d"}`, borderRadius: "14px", padding: "14px 18px", fontSize: "13px", color: "#374151" }}>
           {isPaid ? (
-            <><strong>Paid plan — ₹499/year.</strong> All themes (6+), up to 10 services, 30 gallery images, unlimited social links, cover photo and Google Review widget included.</>
+            <><strong>Paid plan — ₹499/year.</strong> All themes (7+), up to 10 services, 30 gallery images, unlimited social links, cover photo and Google Review widget included.</>
           ) : (
             <><strong>Free plan.</strong> Theme 1 only, up to {limits.maxServices} service, {limits.maxGallery} gallery images and {limits.maxSocialLinks} social links. Cover photo, Google Review widget and other themes are Paid. <a href="/#pricing" style={{ color: "#0ea5e9", fontWeight: 700 }}>Upgrade to Paid — ₹499/year</a></>
           )}
@@ -376,6 +376,7 @@ export default function OwnerBusinessForm({ initialData }: { initialData: any })
                 <option value="theme4" disabled={!limits.themes.includes("theme4")}>Cinematic Dark (Theme 4){!limits.themes.includes("theme4") ? " 🔒 Paid" : ""}</option>
                 <option value="theme5" disabled={!limits.themes.includes("theme5")}>✨ Fluid Rainbow (Theme 5){!limits.themes.includes("theme5") ? " 🔒 Paid" : ""}</option>
                 <option value="theme6">🔗 Linktree Style (Theme 6)</option>
+                <option value="theme7" disabled={!limits.themes.includes("theme7")}>📸 Wedding Photographer (Theme 7){!limits.themes.includes("theme7") ? " 🔒 Paid" : ""}</option>
               </select>
             </div>
             <div>

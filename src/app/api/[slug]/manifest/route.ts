@@ -19,9 +19,10 @@ export async function GET(
   // from its logo) — but only for Theme 6, which is the dynamic-brand
   // card. Other themes keep their previous manifest colours untouched.
   const isTheme6 = business.theme === "theme6";
+  const isTheme7 = business.theme === "theme7";
   const brand = resolveBrandPalette(business);
-  const backgroundColor = isTheme6 ? brand.pageBackground : "#ffffff";
-  const themeColor = isTheme6 ? brand.dark : business.themeColor || "#0ea5e9";
+  const backgroundColor = isTheme6 ? brand.pageBackground : isTheme7 ? "#11100F" : "#ffffff";
+  const themeColor = isTheme6 ? brand.dark : isTheme7 ? "#11100F" : business.themeColor || "#0ea5e9";
 
   // PWA icons: serve the logo through the image optimiser at the exact
   // size Chrome needs, instead of the raw upload (a 920px PNG can be

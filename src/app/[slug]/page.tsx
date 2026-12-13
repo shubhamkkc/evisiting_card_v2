@@ -297,16 +297,18 @@ export default async function CardPage({ params }: Props) {
   }
 
   return (
-    // pb-20 reserves room for the fixed bottom nav of themes 1–3. Theme 6
-    // has no bottom nav, so it gets no dead space at the bottom.
-    <div className={`min-h-screen bg-gray-100 flex justify-center ${business.theme === "theme6" ? "" : "pb-20"}`}>
+    // pb-20 reserves room for the fixed bottom nav of themes 1–3. Themes 6
+    // and 7 have no bottom nav, so they get no dead space at the bottom.
+    // Theme 7 is a full-width portfolio layout, so it also drops the 430px
+    // card column and the gray backdrop.
+    <div className={`min-h-screen flex justify-center ${business.theme === "theme7" ? "bg-[#11100F]" : "bg-gray-100"} ${business.theme === "theme6" || business.theme === "theme7" ? "" : "pb-20"}`}>
       {/* JSON-LD LocalBusiness Schema */}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      <main className="w-full max-w-[430px] bg-white min-h-screen relative shadow-2xl overflow-hidden">
+      <main className={business.theme === "theme7" ? "w-full min-h-screen relative overflow-hidden" : "w-full max-w-[430px] bg-white min-h-screen relative shadow-2xl overflow-hidden"}>
         <BusinessCard business={business as any} />
       </main>
     </div>

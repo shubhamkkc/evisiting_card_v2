@@ -163,7 +163,7 @@ export default function Home() {
 
             <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-4">
               {[
-                { step: "01", title: "Create & Personalize Your Card", desc: "Pick a theme — 6+ on Paid, Theme 1 free. Add your logo and your card's colours come from it, plus your bio and contact, in minutes." },
+                { step: "01", title: "Create & Personalize Your Card", desc: "Pick a theme — 7+ on Paid, Theme 1 free. Add your logo and your card's colours come from it, plus your bio and contact, in minutes." },
                 { step: "02", title: "Add Links, Services & Photos", desc: "Phone, WhatsApp, Instagram, YouTube, services, gallery and your Google Review link — everything a customer needs, in one place." },
                 { step: "03", title: "Share Anywhere via Link & QR", desc: "Put your link in your Instagram bio, WhatsApp or email signature, or share it instantly with a QR code — on your shop counter or a printed card." },
                 { step: "04", title: "Track & Convert Visitors", desc: "See card views and link clicks, and let customers call, WhatsApp or leave a Google Review straight from your card." },
@@ -284,7 +284,7 @@ export default function Home() {
                   <p className="mb-8 -mt-4 text-sm text-white/60">Outside India: <span className="font-bold text-white">$9/year</span> — same card, same features.</p>
                   <ul className="mb-8 flex-1 space-y-4">
                     {[
-                      'All themes (6+) — including any new theme we launch in future',
+                      'All themes (7+) — including any new theme we launch in future',
                       'Product & Services Catalog (up to 10 services)',
                       'Image Gallery (up to 30 images)',
                       'Social Media Links (unlimited)',

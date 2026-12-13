@@ -18,13 +18,14 @@ import Link from "next/link";
 
 import dynamic from "next/dynamic";
 
-// Themes 4/5/6 are code-split: each theme's chunk is only downloaded when a
+// Themes 4/5/6/7 are code-split: each theme's chunk is only downloaded when a
 // business actually uses that theme, so a Theme 6 page never downloads the
 // Theme 4/5 code (and vice versa). dynamic() keeps SSR on (default), so the
 // server-rendered HTML is unchanged — only the client JS is split.
 const Theme4Card = dynamic(() => import("./Theme4Card"));
 const Theme5Card = dynamic(() => import("./Theme5Card"));
 const Theme6Card = dynamic(() => import("./Theme6Card"));
+const Theme7Card = dynamic(() => import("./Theme7Card"));
 
 // Adjust according to the Prisma schema TS definitions
 interface Business {
@@ -117,6 +118,16 @@ export default function BusinessCard({ business }: { business: Business }) {
     return (
       <div className="w-full max-w-lg mx-auto">
         <Theme6Card business={business} viewCount={viewCount} />
+      </div>
+    );
+  }
+
+  if (business.theme === 'theme7') {
+    // Theme 7 is a full-width portfolio layout (not the 430px card column),
+    // so it renders edge-to-edge; the [slug] page wrapper matches this.
+    return (
+      <div className="w-full">
+        <Theme7Card business={business} viewCount={viewCount} />
       </div>
     );
   }

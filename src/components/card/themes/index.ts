@@ -4,6 +4,7 @@ import { theme3 } from "./theme3";
 import { theme4 } from "./theme4";
 import { theme5 } from "./theme5";
 import { theme6 } from "./theme6";
+import { theme7 } from "./theme7";
 
 export const themes = {
   theme1,
@@ -12,6 +13,7 @@ export const themes = {
   theme4,
   theme5,
   theme6,
+  theme7,
 };
 
 export type ThemeName = keyof typeof themes;
