@@ -166,6 +166,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title,
     description,
+    // Demo cards (demo-*) are sales samples, not real businesses — keep
+    // them out of Google's index entirely.
+    ...(slug.startsWith("demo-")
+      ? { robots: { index: false, follow: false } }
+      : {}),
     manifest: `/api/${slug}/manifest`,
     alternates: {
       canonical: cardUrl,

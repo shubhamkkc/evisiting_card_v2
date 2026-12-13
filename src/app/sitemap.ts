@@ -8,7 +8,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // 1. Fetch all active businesses
   const businesses = await prisma.business.findMany({
-    where: { isActive: true },
+    // Demo cards (demo-*) stay out of the sitemap so Google does not
+    // index the sales samples as if they were real businesses.
+    where: { isActive: true, NOT: { slug: { startsWith: 'demo-' } } },
     select: {
       slug: true,
       updatedAt: true,
