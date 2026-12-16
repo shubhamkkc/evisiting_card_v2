@@ -102,3 +102,5 @@ body {
 .jelly-pill { border-radius: 999px; box-shadow: inset 0 2px 3px rgba(255,255,255,.55), inset 0 -3px 5px rgba(0,0,0,.14), 0 10px 24px rgba(59,29,8,.18); transition: transform .35s cubic-bezier(.34,1.8,.4,1); }
 .jelly-pill:hover { transform: scale(1.04); }
 .jelly-pill:active { transform: scale(.93, 1.06); }
+
+.jelly-home { font-family: "Figtree", system-ui, sans-serif; }
