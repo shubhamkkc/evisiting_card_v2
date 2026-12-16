@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-export default function AutoScrollingIframe({ src, title }: { src: string; title: string }) {
+export default function AutoScrollingIframe({ src, title, lazy = false }: { src: string; title: string; lazy?: boolean }) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
@@ -76,6 +76,7 @@ export default function AutoScrollingIframe({ src, title }: { src: string; title
       ref={iframeRef}
       src={src}
       scrolling="no"
+      loading={lazy ? "lazy" : undefined}
       className="w-full h-full border-0 pointer-events-none"
       title={title}
       tabIndex={-1}

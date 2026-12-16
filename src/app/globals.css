@@ -142,8 +142,8 @@ body {
 .jelly-capsule:focus-within { transform: scale(1.02, .98); box-shadow: 0 0 0 3px var(--accent), inset 0 2px 3px rgba(255,255,255,.35), 0 22px 44px rgba(59,29,8,.35); }
 
 .jelly-giant-word {
-  font-family: var(--font-jelly-display), system-ui, sans-serif;
-  color: rgba(255,255,255,.92);
+  font-family: var(--font-jelly-display), var(--font-jelly-body), system-ui, sans-serif;
+  color: rgba(255,255,255,.95);
   filter: blur(1.2px);
   white-space: nowrap; line-height: 1; user-select: none;
 }
@@ -175,4 +175,11 @@ body {
     transition-duration: .01ms !important; animation-duration: .01ms !important;
   }
   .jelly-open, .jelly-nav-shell, .jelly-input-open { opacity: 1; transform: none; }
+}
+
+/* Bagel Fat One has no rupee glyph — render it in Figtree ExtraBold,
+   sized to sit naturally inside chunky display prices. */
+.jelly-rupee {
+  font-family: var(--font-jelly-body), system-ui, sans-serif;
+  font-weight: 800; font-size: .82em; letter-spacing: -.02em;
 }
