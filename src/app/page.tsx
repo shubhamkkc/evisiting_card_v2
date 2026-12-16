@@ -1,6 +1,7 @@
 import { ArrowRight, QrCode, Share2, Smartphone, CheckCircle2, Palette, MessageCircle, Star, BadgePercent } from "lucide-react";
 import Link from "next/link";
 import AutoScrollingIframe from "@/components/AutoScrollingIframe";
+import JellyHero from "@/components/JellyHero";
 
 const jsonLd = {
   "@context": "https://schema.org",
@@ -47,51 +48,12 @@ export default function Home() {
       </nav>
 
       <main>
-        {/* Hero Section */}
-        <section className="overflow-hidden px-4 pt-24 pb-20 text-center">
-          <div className="mx-auto max-w-4xl">
-            <p className="mb-8 inline-flex items-center gap-3 text-xs font-medium uppercase tracking-[0.2em] text-white/70">
-              <span className="relative flex size-2.5" aria-hidden="true">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-gx-orange opacity-60"></span>
-                <span className="relative inline-flex size-2.5 rounded-full bg-gx-orange"></span>
-              </span>
-              Digital Visiting Card · By GrowX Digitech
-            </p>
-            <h1 className="mb-8 font-gx-display text-5xl font-bold tracking-tight md:text-7xl">
-              One link. Your business.{" "}
-              <span className="inline-block rounded-md bg-gx-lime px-3 text-gx-night">Your whole world.</span>
-            </h1>
-            <p className="mx-auto mb-4 max-w-2xl text-xl font-medium text-white/70">
-              Bring everything you share into one place — your contact, services, photos, reviews and links, on one digital card.
-            </p>
-            <p className="mx-auto mb-8 max-w-2xl text-base text-white/50">
-              For clinics, salons, photographers, shops, CA firms and more, worldwide. Free plan available — set up in minutes, no app needed.
-            </p>
-            <div className="mx-auto mb-10 flex max-w-md items-center justify-center gap-2 rounded-full border border-white/10 bg-white/5 px-5 py-3 text-sm font-medium text-white/80">
-              <span className="text-white/50">card.growxdigitech.com/</span>
-              <span className="font-bold text-white">your-business</span>
-            </div>
-            <div className="flex flex-col justify-center gap-4 sm:flex-row">
-              <Link
-                href="/signup"
-                className="flex items-center justify-center gap-2 rounded-lg bg-white px-8 py-4 text-base font-bold uppercase tracking-wide text-gx-night shadow-xl transition-all hover:bg-gx-lime"
-              >
-                Create Free Card <ArrowRight className="h-5 w-5" />
-              </Link>
-              <Link href="#demos" className="flex items-center justify-center rounded-lg border border-white/10 bg-white/10 px-8 py-4 text-base font-bold uppercase tracking-wide text-white transition-colors hover:bg-white/20">
-                View Demos
-              </Link>
-            </div>
-            <p className="mt-6 text-sm text-white/50">
-              Prefer help setting it up?{" "}
-              <Link href={whatsappUrl} target="_blank" rel="noreferrer" className="font-semibold text-gx-lime hover:underline">
-                Chat on WhatsApp
-              </Link>
-            </p>
-          </div>
+        {/* Jelly hero (homepage only, preview) */}
+        <JellyHero whatsappUrl={whatsappUrl} />
 
+        <section className="overflow-hidden px-4 pt-16 pb-20 text-center">
           {/* Mock Graphic — live card previews */}
-          <div id="demos" className="relative mx-auto mt-20 max-w-5xl">
+          <div id="demos" className="relative mx-auto mt-4 max-w-5xl">
             <div className="relative flex flex-col items-center justify-center gap-12 perspective-[1000px] md:flex-row md:items-end md:gap-8">
               <Link href="/first-beat-studio" className="z-10 block h-[580px] w-full max-w-[280px] transform cursor-pointer rounded-[2.5rem] border-[6px] border-white/15 bg-gx-canvas p-2 shadow-2xl transition-all duration-300 hover:z-30 md:w-[280px] md:translate-y-12 md:rotate-[5deg] md:hover:rotate-1 md:hover:translate-y-6 md:hover:scale-105">
                 <div className="relative h-full w-full overflow-hidden rounded-[2rem] bg-white shadow-inner">
