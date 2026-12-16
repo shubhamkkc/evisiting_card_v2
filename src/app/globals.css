@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Figtree:wght@400;600;800&family=DM+Serif+Display:ital,wght@0,400;1,400&family=DM+Sans:wght@300;400;500&family=Playfair+Display:wght@400;700&family=Raleway:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital,wght@0,400;1,400&family=DM+Sans:wght@300;400;500&family=Playfair+Display:wght@400;700&family=Raleway:wght@300;400;500;600;700&display=swap');
 @import "tailwindcss";
 
 @theme {
@@ -96,11 +96,83 @@ body {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Jelly hero (homepage only) */
-.jelly-hero { font-family: "Figtree", system-ui, sans-serif; }
-.jelly-display { font-family: "Bagel Fat One", system-ui, sans-serif; font-weight: 400; letter-spacing: 0.01em; }
-.jelly-pill { border-radius: 999px; box-shadow: inset 0 2px 3px rgba(255,255,255,.55), inset 0 -3px 5px rgba(0,0,0,.14), 0 10px 24px rgba(59,29,8,.18); transition: transform .35s cubic-bezier(.34,1.8,.4,1); }
-.jelly-pill:hover { transform: scale(1.04); }
-.jelly-pill:active { transform: scale(.93, 1.06); }
+/* ===== Jelly homepage (homepage only) =====
+   Fonts arrive self-hosted via next/font variables set in page.tsx:
+   --font-jelly-display (Bagel Fat One), --font-jelly-body (Figtree). */
+.jelly-home {
+  --spring: cubic-bezier(.34, 1.7, .4, 1);
+  --ink: #3b1d08;
+  --deep: #2a1503;
+  --accent: #ff7a00;
+  font-family: var(--font-jelly-body), system-ui, sans-serif;
+  color: var(--ink);
+}
+.jelly-home .jelly-display,
+.jelly-home h1, .jelly-home h2, .jelly-home h3,
+.jelly-home .jelly-pill, .jelly-home input, .jelly-home input::placeholder {
+  font-family: var(--font-jelly-display), system-ui, sans-serif;
+  font-weight: 400;
+  letter-spacing: .01em;
+}
+.jelly-home h1 { font-size: clamp(40px, 6.4vw, 78px); line-height: 1.02; }
+.jelly-home h2 { font-size: clamp(36px, 6vw, 66px); line-height: 1.04; }
+.jelly-home main { pointer-events: none; }
+.jelly-home main a, .jelly-home main button, .jelly-home main input,
+.jelly-home nav a, .jelly-home nav button { pointer-events: auto; }
 
-.jelly-home { font-family: "Figtree", system-ui, sans-serif; }
+.jelly-pill {
+  position: relative; border-radius: 999px; overflow: hidden;
+  box-shadow: inset 0 2px 3px rgba(255,255,255,.55), inset 0 -3px 5px rgba(0,0,0,.14), 0 10px 24px rgba(59,29,8,.18);
+  transition: transform .45s var(--spring), filter .3s ease, background-color .6s ease, color .6s ease;
+}
+.jelly-pill::before {
+  content: ""; position: absolute; left: 8%; right: 8%; top: 5%; height: 38%;
+  border-radius: 999px; background: linear-gradient(rgba(255,255,255,.5), rgba(255,255,255,0));
+  pointer-events: none;
+}
+.jelly-pill:hover { transform: scale(1.05, .97); }
+.jelly-pill:active { transform: scale(1.12, .85); }
+.jelly-home button, .jelly-home a { -webkit-tap-highlight-color: transparent; }
+.jelly-home :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 999px; }
+
+.jelly-capsule {
+  box-shadow: inset 0 2px 3px rgba(255,255,255,.35), inset 0 -4px 6px rgba(0,0,0,.35), 0 22px 44px rgba(59,29,8,.35);
+  transition: transform .5s var(--spring), box-shadow .3s ease;
+}
+.jelly-capsule:focus-within { transform: scale(1.02, .98); box-shadow: 0 0 0 3px var(--accent), inset 0 2px 3px rgba(255,255,255,.35), 0 22px 44px rgba(59,29,8,.35); }
+
+.jelly-giant-word {
+  font-family: var(--font-jelly-display), system-ui, sans-serif;
+  color: rgba(255,255,255,.92);
+  filter: blur(1.2px);
+  white-space: nowrap; line-height: 1; user-select: none;
+}
+.jelly-card {
+  border: 1px solid rgba(255,255,255,.75);
+  background: rgba(255,255,255,.78);
+  backdrop-filter: blur(14px);
+  box-shadow: inset 0 2px 4px rgba(255,255,255,.8), inset 0 -4px 8px rgba(59,29,8,.08), 0 24px 50px -24px rgba(59,29,8,.35);
+  transition: transform .55s var(--spring);
+}
+.jelly-card:hover { transform: translateY(-6px) rotate(-.6deg) scale(1.01); }
+.jelly-card:active { transform: scale(1.03, .96); }
+
+.jelly-blob-edge { border-radius: 50% 50% 46% 54% / 12% 12% 10% 10%; }
+
+/* Opening sequence */
+.jelly-veil { transition: clip-path .7s var(--spring), opacity .5s ease .35s; }
+.jelly-open { opacity: 0; transform: translateY(34px) scale(.94); transition: opacity .55s ease, transform .8s var(--spring); }
+.jelly-open.on { opacity: 1; transform: translateY(0) scale(1); }
+.jelly-nav-shell { opacity: 0; transform: translateY(-26px) scale(.92, 1.06); transition: opacity .45s ease, transform .8s var(--spring); }
+.jelly-nav-shell.on { opacity: 1; transform: translateY(0) scale(1); }
+.jelly-nav-inner { opacity: 0; transition: opacity .45s ease; }
+.jelly-nav-inner.on { opacity: 1; }
+.jelly-input-open { opacity: 0; transform: translateY(40px) scale(1.14, .72); transition: opacity .4s ease, transform .9s var(--spring); }
+.jelly-input-open.on { opacity: 1; transform: translateY(0) scale(1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .jelly-home *, .jelly-home *::before, .jelly-home *::after {
+    transition-duration: .01ms !important; animation-duration: .01ms !important;
+  }
+  .jelly-open, .jelly-nav-shell, .jelly-input-open { opacity: 1; transform: none; }
+}

@@ -1,57 +1,96 @@
 "use client";
 
 /**
- * JellyHome — full-page jelly redesign of the GrowX Digital Card homepage.
- * ONE persistent canvas character lives across the whole scroll: it moves,
- * rescales, recolours and morphs shape per section with spring physics.
- * Original implementation; no external assets. Homepage only.
+ * JellyHome — faithful port of the HTML concept page's jelly engine into
+ * Next.js. ONE persistent fixed-canvas character lives across the whole
+ * homepage: per-vertex spring shape morphing, under-damped position/radius/
+ * rotation springs, liquid-lag colour theming, giant blurred word behind a
+ * translucent body, tear-off pieces, type-to-morph, scroll-stop blending.
+ * Original GrowX content. Homepage only; themes/admin/cards untouched.
  */
 import { useEffect, useRef, useState, useCallback } from "react";
 import Link from "next/link";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import {
   ArrowRight, QrCode, Share2, Smartphone, CheckCircle2, Palette,
-  MessageCircle, Star, BadgePercent, ChevronLeft, ChevronRight,
+  MessageCircle, Star, BadgePercent, ChevronLeft, ChevronRight, Volume2, VolumeX,
 } from "lucide-react";
 import AutoScrollingIframe from "@/components/AutoScrollingIframe";
 
-type Accessory = "lens" | "blades" | "tooth" | "ring" | "phone" | "note" | "leaf" | "check" | "clock" | "coin" | "question";
+const TAU = Math.PI * 2;
+const N = 72; // radial profile vertices
+
+type RGB = [number, number, number];
+const rgb = (hex: string): RGB => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as RGB;
+const css = (c: RGB, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+const mix = (a: RGB, b: RGB, k: number): RGB => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+const angDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+const bump = (t: number, at: number, width: number, amp: number) => amp * Math.exp(-(angDiff(t, at) ** 2) / (2 * width * width));
+const easeOutBack = (x: number, c = 1.9) => 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2);
+const smooth = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+
+type Feature = "hardhat" | "lens" | "blades" | "tooth" | "ring" | "note" | "leaf" | "phone"
+  | "check" | "clock" | "coin" | "question" | "letter" | "none";
+
 type Shape = {
-  id: string; label: string; word: string; body: string; bg: string; ink: string;
-  profile: (t: number) => number; accessory?: Accessory; desc?: string;
+  id: string; label: string; word: string;
+  body: RGB; bg: RGB; ink: string; deep: string; accent: string;
+  profile: (t: number) => number; feature: Feature; eyeY: number; glyph?: string; desc?: string;
 };
 
-const TAU = Math.PI * 2;
-const blob = (a: number, b: number, n: number) => (t: number) => 1 + a * Math.sin(n * t + b);
+const SHRINK = 0.34; // check/question/coin/letter: small blob + huge glyph
+const superellipse = (a: number, b: number, e: number) => (t: number) =>
+  Math.pow(Math.pow(Math.abs(Math.cos(t)) / a, e) + Math.pow(Math.abs(Math.sin(t)) / b, e), -1 / e);
 
 const ROLES: Shape[] = [
-  { id: "sphere", label: "your business", word: "GROWX", body: "#FF7A00", bg: "#FFF1E6", ink: "#3B1D08", profile: blob(0.02, 0, 3), desc: "One character that becomes whatever your business needs." },
-  { id: "camera", label: "photographer", word: "PHOTO", body: "#7C5CFF", bg: "#EFEBFF", ink: "#241254", profile: (t) => 1 + 0.16 * Math.cos(2 * t) ** 3 - 0.05 * Math.sin(t), accessory: "lens", desc: "Packages, gallery and WhatsApp booking — one link in your bio." },
-  { id: "salon", label: "salon", word: "SALON", body: "#FF4D8D", bg: "#FFEAF3", ink: "#4A0E28", profile: (t) => 1 + 0.22 * Math.sin(2 * t + 0.6) ** 3, accessory: "blades", desc: "Services, prices and offers, with booking straight from your card." },
-  { id: "dental", label: "dentist", word: "SMILE", body: "#22B8CF", bg: "#E6F8FB", ink: "#083B44", profile: (t) => 1 + 0.18 * Math.cos(t) - 0.22 * Math.max(0, Math.sin(t)) ** 2, accessory: "tooth", desc: "Clinic hours, treatments and Google Reviews, one tap away." },
-  { id: "banquet", label: "banquet hall", word: "WEDDING", body: "#F5B301", bg: "#FFF6DE", ink: "#4A3400", profile: (t) => 0.92 + 0.1 * Math.sin(6 * t), accessory: "ring", desc: "Hall photos, capacity and an enquiry form, ready for wedding season." },
-  { id: "dj", label: "DJ", word: "MUSIC", body: "#2FBF71", bg: "#E7F8EF", ink: "#0B3D22", profile: (t) => 1 + 0.14 * Math.sin(4 * t + 1), accessory: "note", desc: "Performance videos, packages and a call button that books gigs." },
-  { id: "mehndi", label: "mehndi artist", word: "MEHNDI", body: "#E4572E", bg: "#FDEEE7", ink: "#471806", profile: (t) => 1 + 0.2 * Math.sin(t + 0.4) ** 3, accessory: "leaf", desc: "A design gallery with home-service booking on WhatsApp." },
-  { id: "card", label: "digital card", word: "CARD", body: "#FF7A00", bg: "#FFF1E6", ink: "#3B1D08", profile: (t) => 1 + 0.28 * Math.cos(2 * t) ** 5 - 0.12 * Math.abs(Math.sin(t)), accessory: "phone", desc: "Your entire business in one link. ₹499 a year." },
+  { id: "sphere", label: "your business", word: "GROWX", body: rgb("#FF7A00"), bg: rgb("#FFF1E6"), ink: "#3B1D08", deep: "#2A1503", accent: "#FF7A00",
+    profile: (t) => 1 + 0.02 * Math.sin(3 * t), feature: "none", eyeY: -0.14,
+    desc: "One character that becomes whatever your business needs." },
+  { id: "builder", label: "website builder", word: "BUILD", body: rgb("#FF9E2C"), bg: rgb("#FFF4E0"), ink: "#3D2200", deep: "#2A1503", accent: "#FF7A00",
+    profile: (t) => 1 + bump(t, -Math.PI / 2, 0.9, 0.1) - bump(t, Math.PI / 2, 0.7, 0.16), feature: "hardhat", eyeY: -0.05,
+    desc: "Your card, built for you in 24 hours. Send your logo — the colours come from it." },
+  { id: "camera", label: "photographer", word: "PHOTO", body: rgb("#7C5CFF"), bg: rgb("#EFEBFF"), ink: "#241254", deep: "#170B38", accent: "#7C5CFF",
+    profile: (t) => 1 + bump(t, 0.78, 0.34, 0.62) + 0.06 * Math.cos(2 * t), feature: "lens", eyeY: -0.22,
+    desc: "Packages, gallery and WhatsApp booking — one link in your bio." },
+  { id: "salon", label: "salon", word: "SALON", body: rgb("#FF4D8D"), bg: rgb("#FFEAF3"), ink: "#4A0E28", deep: "#33081B", accent: "#FF4D8D",
+    profile: (t) => 1 + 0.16 * Math.sin(2 * t + 0.6) ** 3 + bump(t, -0.7, 0.4, 0.2), feature: "blades", eyeY: -0.18,
+    desc: "Services, prices and offers, with booking straight from your card." },
+  { id: "dental", label: "dentist", word: "SMILE", body: rgb("#22B8CF"), bg: rgb("#E6F8FB"), ink: "#083B44", deep: "#05262C", accent: "#0E93A8",
+    profile: (t) => 1 + 0.14 * Math.cos(t) - 0.2 * Math.max(0, Math.sin(t)) ** 2 + bump(t, -Math.PI / 2, 0.8, 0.08), feature: "tooth", eyeY: -0.2,
+    desc: "Clinic hours, treatments and Google Reviews, one tap away." },
+  { id: "banquet", label: "banquet hall", word: "WEDDING", body: rgb("#F5B301"), bg: rgb("#FFF6DE"), ink: "#4A3400", deep: "#332400", accent: "#D99A00",
+    profile: (t) => 0.94 + 0.09 * Math.sin(6 * t) + bump(t, -Math.PI / 2, 0.35, 0.22), feature: "ring", eyeY: -0.16,
+    desc: "Hall photos, capacity and an enquiry form, ready for wedding season." },
+  { id: "dj", label: "DJ", word: "MUSIC", body: rgb("#2FBF71"), bg: rgb("#E7F8EF"), ink: "#0B3D22", deep: "#062716", accent: "#1E9E57",
+    profile: (t) => 1 + bump(t, 0, 0.55, 0.34) - bump(t, Math.PI, 0.6, 0.14) + 0.05 * Math.sin(4 * t), feature: "note", eyeY: -0.18,
+    desc: "Performance videos, packages and a call button that books gigs." },
+  { id: "mehndi", label: "mehndi artist", word: "MEHNDI", body: rgb("#E4572E"), bg: rgb("#FDEEE7"), ink: "#471806", deep: "#301004", accent: "#E4572E",
+    profile: (t) => 1 + bump(t, Math.PI / 2, 0.3, 0.58) + 0.08 * Math.sin(t), feature: "leaf", eyeY: -0.24,
+    desc: "A design gallery with home-service booking on WhatsApp." },
+  { id: "card", label: "digital card", word: "CARD", body: rgb("#FF7A00"), bg: rgb("#FFF1E6"), ink: "#3B1D08", deep: "#2A1503", accent: "#FF7A00",
+    profile: superellipse(0.78, 1.06, 4), feature: "phone", eyeY: -0.34,
+    desc: "Your entire business in one link. ₹499 a year." },
 ];
 
 const SPECIAL: Record<string, Shape> = {
-  check: { id: "check", label: "done", word: "DONE!", body: "#2FBF71", bg: "#E7F8EF", ink: "#0B3D22", profile: blob(0.03, 1, 3), accessory: "check" },
-  clock: { id: "clock", label: "later", word: "LATER", body: "#5B8DEF", bg: "#EAF0FE", ink: "#12294D", profile: () => 1, accessory: "clock" },
-  coin: { id: "coin", label: "pricing", word: "₹499", body: "#F5B301", bg: "#FFF6DE", ink: "#4A3400", profile: () => 1, accessory: "coin" },
-  question: { id: "question", label: "faq", word: "Hmm", body: "#FF7A00", bg: "#FFF1E6", ink: "#3B1D08", profile: blob(0.04, 2, 4), accessory: "question" },
+  check: { id: "check", label: "done", word: "DONE!", body: rgb("#2FBF71"), bg: rgb("#E7F8EF"), ink: "#0B3D22", deep: "#062716", accent: "#1E9E57",
+    profile: () => SHRINK, feature: "check", eyeY: -0.62 },
+  clock: { id: "clock", label: "later", word: "LATER", body: rgb("#F5A623"), bg: rgb("#FFF6DE"), ink: "#4A3400", deep: "#332400", accent: "#D99A00",
+    profile: () => SHRINK, feature: "clock", eyeY: -0.62 },
+  coin: { id: "coin", label: "pricing", word: "₹499", body: rgb("#F5B301"), bg: rgb("#FFF6DE"), ink: "#4A3400", deep: "#332400", accent: "#D99A00",
+    profile: () => SHRINK, feature: "coin", eyeY: -0.62, glyph: "₹" },
+  question: { id: "question", label: "questions", word: "Hmm", body: rgb("#FF7A00"), bg: rgb("#FFF1E6"), ink: "#3B1D08", deep: "#2A1503", accent: "#FF7A00",
+    profile: () => SHRINK, feature: "question", eyeY: -0.62, glyph: "?" },
 };
 
 const KEYWORDS: Record<string, string> = {
-  photo: "camera", photographer: "camera", camera: "camera", studio: "camera", wedding: "banquet",
+  photo: "camera", photographer: "camera", camera: "camera", studio: "camera",
+  website: "builder", builder: "builder", web: "builder", developer: "builder", seo: "builder", google: "builder",
   salon: "salon", beauty: "salon", hair: "salon", makeup: "salon", spa: "salon",
   dentist: "dental", dental: "dental", clinic: "dental", doctor: "dental", hospital: "dental",
-  banquet: "banquet", hall: "banquet", shadi: "banquet", marriage: "banquet", party: "banquet",
-  dj: "dj", music: "dj", sound: "dj", singer: "dj", band: "dj",
+  banquet: "banquet", hall: "banquet", wedding: "banquet", marriage: "banquet", party: "banquet", restaurant: "banquet", cafe: "banquet", hotel: "banquet",
+  dj: "dj", music: "dj", sound: "dj", singer: "dj", band: "dj", gym: "dj", fitness: "dj", reel: "dj", video: "dj", creator: "dj",
   mehndi: "mehndi", henna: "mehndi", artist: "mehndi",
-  card: "card", shop: "card", store: "card", restaurant: "banquet", cafe: "banquet",
-  gym: "dj", fitness: "dj", lawyer: "card", ca: "card", teacher: "card", tutor: "card",
+  card: "card", shop: "card", store: "card", business: "card", lawyer: "card", teacher: "card", tutor: "card", leads: "card", logo: "builder",
 };
 const SUGGESTIONS = ["photographer", "salon", "dentist", "banquet hall", "DJ", "mehndi artist", "restaurant", "clinic"];
 
@@ -63,14 +102,12 @@ const DAY = [
 ];
 
 const POWERS = ["Call", "WhatsApp", "Gallery", "Reviews", "Maps", "Enquiry"];
-
 const APPROVALS = [
   "A new lead just came in. Shall I send them your demo card?",
   "A customer asked about pricing. Shall I share the \u20b9499/year plan?",
   "You received a new Google review. Shall I post a thank-you reply?",
   "Wedding season is approaching. Shall I share your banquet demo?",
 ];
-
 const FAQS = [
   { q: "What exactly is a GrowX Digital Card?", a: "A single link — card.growxdigitech.com/your-business — that holds your phone number, WhatsApp, services, photo gallery and Google Review link. Share it in your Instagram bio, on WhatsApp, or as a QR code at your counter." },
   { q: "What is the difference between Free and Paid?", a: "Free includes Theme 1, one service, two gallery photos and two social links. Paid, at \u20b9499/year, unlocks all 7+ themes, up to 10 services, 30 gallery photos, unlimited links, a cover photo, the Google Review widget and a customer enquiry form." },
@@ -79,312 +116,379 @@ const FAQS = [
   { q: "Can it replace my paper business card?", a: "Paper cards get lost; a link never does. Place the QR code at your counter or print it on a physical card — one scan opens your entire business." },
 ];
 
-type Piece = { x: number; y: number; vx: number; vy: number; role: number; born: number; happy: number };
-type Target = { x: number; y: number; r: number; shape: Shape; word: string };
+type Piece = {
+  id: number; shape: Shape; radii: Float32Array; vel: Float32Array;
+  x: number; y: number; vx: number; vy: number; happy: number; born: number;
+};
+type Particle = { x: number; y: number; vx: number; vy: number; life: number; r: number; color: RGB };
+type Stop = {
+  id: string; anchorOff: number; x: number; y: number; rVw: number; rot: number;
+  shape: () => Shape; word: () => string; wordY: number; wordSize: number; wordOp: number;
+  side: number; split: number;
+};
 
 export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const wordRef = useRef<HTMLDivElement>(null);
+  const hitRef = useRef<HTMLButtonElement>(null);
+
+  const [phase, setPhase] = useState(0);
   const [roleIdx, setRoleIdx] = useState(0);
+  const [carousel, setCarousel] = useState(2);
   const [paused, setPaused] = useState(false);
+  const [sound, setSound] = useState(false);
   const [typed, setTyped] = useState("");
   const [placeholder, setPlaceholder] = useState("photographer");
-  const [pieces, setPieces] = useState(0);
-  const [theme, setTheme] = useState({ bg: ROLES[0].bg, ink: ROLES[0].ink });
+  const [pieceInfo, setPieceInfo] = useState<{ id: number; label: string }[]>([]);
+  const [selected, setSelected] = useState(-1);
   const [approval, setApproval] = useState(0);
   const [approvalMsg, setApprovalMsg] = useState("");
   const [faqOpen, setFaqOpen] = useState(0);
-  const [carousel, setCarousel] = useState(1);
 
   const S = useRef({
-    shape: ROLES[0] as Shape, from: ROLES[0] as Shape, morph: 1,
-    x: 0.5, y: 0.52, r: 0.30, tx: 0.5, ty: 0.52, tr: 0.30,
-    word: "GROWX", squash: 0, squashV: 0, blink: 0, nextBlink: 2, happy: 0,
-    dragX: 0, dragY: 0, dragging: false, downAt: 0, downX: 0, downY: 0, moved: 0,
-    pieces: [] as Piece[], selected: -1, letter: "", t: 0, section: "hero",
-    powers: 0, tilt: 0, role: 0, carousel: 1, approvalShape: "" as string,
-    reduced: false, heroVisible: true,
+    t: 0, reduced: false,
+    shape: ROLES[0] as Shape, shapeKey: "sphere",
+    radii: new Float32Array(N).fill(1), vel: new Float32Array(N),
+    featureT: 0, featureV: 0,
+    x: 0, y: 0, vx: 0, vy: 0, r: 120, vr: 0, rot: 0, vrot: 0,
+    body: [...ROLES[0].body] as RGB, bg: [...ROLES[0].bg] as RGB,
+    wordX: 0, wordY: 0, wordSize: 120, wordOp: 1, wordText: "GROWX",
+    squash: 0, squashV: 0, blink: 0, nextBlink: 2.4, happy: 0,
+    pointerX: 0.5, pointerY: 0.5,
+    dragging: false, downX: 0, downY: 0, downAt: 0, moved: 0, dragDX: 0, dragDY: 0,
+    pieces: [] as Piece[], merging: false, particles: [] as Particle[],
+    role: 0, carousel: 2, approvalShape: "" as string, letterShape: null as Shape | null,
+    paused: false, sound: false, audio: null as AudioContext | null,
+    displayFont: "sans-serif", bodyFont: "sans-serif", started: false,
   });
 
-  const setShape = useCallback((shape: Shape, word?: string) => {
+  const pop = useCallback((freq = 520) => {
     const s = S.current;
-    if (s.shape.id === shape.id && !word) return;
-    s.from = s.shape; s.shape = shape; s.morph = 0; s.squashV += 2.4;
-    s.word = word ?? shape.word;
-    setTheme({ bg: shape.bg, ink: shape.ink });
+    if (!s.sound) return;
+    try {
+      s.audio ??= new AudioContext();
+      const ctx = s.audio, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(freq, ctx.currentTime);
+      o.frequency.exponentialRampToValueAtTime(freq * 0.45, ctx.currentTime + 0.16);
+      g.gain.setValueAtTime(0.12, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+      o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.2);
+    } catch { /* sound is optional */ }
+  }, []);
+
+  const burst = useCallback((x: number, y: number, color: RGB, count = 14) => {
+    const s = S.current;
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * TAU + Math.random() * 0.5, sp = 60 + Math.random() * 160;
+      s.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: 1, r: 3 + Math.random() * 6, color });
+    }
+  }, []);
+
+  /** Switch morph target: vertex springs + feature spring do the rest. */
+  const setShape = useCallback((shape: Shape, key?: string) => {
+    const s = S.current;
+    const k = key ?? shape.id;
+    if (s.shapeKey === k) { s.shape = shape; return; }
+    s.shape = shape; s.shapeKey = k;
+    s.featureT = 0; s.featureV = 0;
+    s.squashV += 1.6;
+    const root = rootRef.current;
+    if (root) {
+      root.style.setProperty("--ink", shape.ink);
+      root.style.setProperty("--deep", shape.deep);
+      root.style.setProperty("--accent", shape.accent);
+    }
   }, []);
 
   const setRole = useCallback((i: number) => {
     const idx = ((i % ROLES.length) + ROLES.length) % ROLES.length;
-    S.current.role = idx; setRoleIdx(idx); setShape(ROLES[idx]);
-  }, [setShape]);
+    S.current.role = idx; S.current.letterShape = null;
+    setRoleIdx(idx); setShape(ROLES[idx]);
+    pop(480 + idx * 40);
+  }, [setShape, pop]);
 
-  /* idle placeholder typing */
+  /* Opening sequence: blob alone → veil flood → headline → nav shell → nav → input */
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setPhase(5); return; }
+    const times = [260, 430, 580, 720, 880];
+    const timers = times.map((ms, i) => setTimeout(() => setPhase(i + 1), ms));
+    return () => timers.forEach(clearTimeout);
+  }, []);
+
+  /* Idle placeholder typing */
   useEffect(() => {
     if (typed) return;
     let word = 0, ch = 0, del = false, timer: ReturnType<typeof setTimeout>;
     const tick = () => {
       const w = SUGGESTIONS[word % SUGGESTIONS.length];
-      if (!del) { ch++; if (ch >= w.length + 6) del = true; }
+      if (!del) { ch++; if (ch >= w.length + 7) del = true; }
       else { ch--; if (ch <= 0) { del = false; word++; } }
       setPlaceholder(w.slice(0, Math.max(0, Math.min(ch, w.length))));
-      timer = setTimeout(tick, del ? 45 : 95);
+      timer = setTimeout(tick, del ? 42 : 92);
     };
-    timer = setTimeout(tick, 600);
+    timer = setTimeout(tick, 1200);
     return () => clearTimeout(timer);
   }, [typed]);
 
-  /* hero auto-cycle */
+  /* Hero auto-cycle */
+  useEffect(() => { S.current.paused = paused; }, [paused]);
+  useEffect(() => { S.current.sound = sound; }, [sound]);
   useEffect(() => {
     if (paused || typed) return;
     const id = setInterval(() => {
-      if (S.current.section === "hero" && S.current.heroVisible) setRole(S.current.role + 1);
-    }, 2800);
+      if (window.scrollY < window.innerHeight * 0.55) setRole(S.current.role + 1);
+    }, 2500);
     return () => clearInterval(id);
   }, [paused, typed, setRole]);
 
-  /* scroll choreography targets */
+  /* ==================== THE ENGINE ==================== */
   useEffect(() => {
-    gsap.registerPlugin(ScrollTrigger);
-    const s = S.current;
-    const targets: Record<string, () => Target> = {
-      hero: () => ({ x: 0.5, y: 0.54, r: 0.30, shape: ROLES[s.role], word: s.letter ? s.letter.toUpperCase() : ROLES[s.role].word }),
-      carousel: () => ({ x: 0.5, y: 0.46, r: 0.27, shape: ROLES[s.carousel], word: ROLES[s.carousel].word }),
-      powers: () => ({ x: 0.5, y: 0.42, r: 0.20, shape: ROLES[0], word: "POWERS" }),
-      demos: () => ({ x: 0.90, y: 0.24, r: 0.10, shape: ROLES[7], word: "LIVE" }),
-      steps: () => ({ x: 0.08, y: 0.26, r: 0.10, shape: ROLES[1], word: "STEPS" }),
-      features: () => ({ x: 0.92, y: 0.26, r: 0.10, shape: ROLES[5], word: "SMART" }),
-      why: () => ({ x: 0.08, y: 0.26, r: 0.10, shape: ROLES[2], word: "WHY?" }),
-      approval: () => s.approvalShape
-        ? { x: 0.5, y: 0.66, r: 0.24, shape: SPECIAL[s.approvalShape], word: SPECIAL[s.approvalShape].word }
-        : { x: 0.5, y: 0.66, r: 0.20, shape: ROLES[0], word: "BOSS" },
-      pricing: () => ({ x: 0.5, y: 0.30, r: 0.17, shape: SPECIAL.coin, word: "₹499" }),
-      faq: () => ({ x: 0.5, y: 0.34, r: 0.20, shape: SPECIAL.question, word: "Hmm" }),
-      footer: () => ({ x: 0.5, y: 0.44, r: 0.32, shape: ROLES[0], word: "GROWX" }),
-    };
-    const apply = (id: string) => {
-      s.section = id;
-      const t = (targets[id] ?? targets.hero)();
-      s.tx = t.x; s.ty = t.y; s.tr = t.r;
-      if (id !== "hero" || !s.letter) setShape(t.shape, t.word);
-      if (id === "demos" || id === "footer") s.happy = 1;
-    };
-    const triggers: ScrollTrigger[] = [];
-    Object.keys(targets).forEach((id) => {
-      const el = document.getElementById(`jelly-${id}`);
-      if (!el) return;
-      triggers.push(ScrollTrigger.create({
-        trigger: el, start: "top 55%", end: "bottom 45%",
-        onEnter: () => apply(id), onEnterBack: () => apply(id),
-      }));
-    });
-    /* day cards */
-    DAY.forEach((d, i) => {
-      const el = document.getElementById(`jelly-day-${i}`);
-      if (!el) return;
-      triggers.push(ScrollTrigger.create({
-        trigger: el, start: "top 60%", end: "bottom 40%",
-        onEnter: () => dayApply(d), onEnterBack: () => dayApply(d),
-      }));
-    });
-    const dayApply = (d: (typeof DAY)[number]) => {
-      s.section = "day"; s.tx = 0.5; s.ty = 0.94; s.tr = 0.34; s.tilt = 0.12;
-      const role = ROLES.find((r) => r.id === d.role) ?? ROLES[0];
-      setShape(role, d.word);
-    };
-    /* powers bud scrub */
-    const powersEl = document.getElementById("jelly-powers");
-    if (powersEl) {
-      triggers.push(ScrollTrigger.create({
-        trigger: powersEl, start: "top 80%", end: "bottom 20%", scrub: 0.6,
-        onUpdate: (self) => { s.powers = Math.sin(self.progress * Math.PI); },
-      }));
-    }
-    /* hero visibility */
-    const heroEl = document.getElementById("jelly-hero");
-    if (heroEl) {
-      triggers.push(ScrollTrigger.create({
-        trigger: heroEl, start: "top bottom", end: "bottom top",
-        onToggle: (self) => { s.heroVisible = self.isActive; },
-      }));
-    }
-    /* entrance */
-    const ctx = gsap.context(() => {
-      gsap.fromTo(".jelly-rise", { y: 46, opacity: 0, scale: 0.96 },
-        { y: 0, opacity: 1, scale: 1, duration: 1.1, ease: "elastic.out(1, 0.55)", stagger: 0.09, delay: 0.15 });
-    }, rootRef);
-    return () => { triggers.forEach((t) => t.kill()); ctx.revert(); };
-  }, [setShape]);
-
-  /* canvas engine — one persistent character */
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+    const canvas = canvasRef.current, root = rootRef.current;
+    if (!canvas || !root) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     const s = S.current;
     s.reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let raf = 0, last = performance.now(), running = true;
+    const cs = getComputedStyle(root);
+    s.displayFont = cs.getPropertyValue("--font-jelly-display").trim() || "sans-serif";
+    s.bodyFont = cs.getPropertyValue("--font-jelly-body").trim() || "sans-serif";
+    if (document.fonts?.load) {
+      document.fonts.load(`40px ${s.displayFont}`).catch(() => {});
+      document.fonts.load(`700 16px ${s.bodyFont}`).catch(() => {});
+    }
 
+    const roleById = (id: string) => ROLES.find((r) => r.id === id) ?? ROLES[0];
+    const heroShape = () => s.letterShape ?? ROLES[s.role];
+    const stops: Stop[] = [
+      { id: "jelly-hero", anchorOff: 0, x: 0.5, y: 0.60, rVw: 0.30, rot: 0, shape: heroShape, word: () => heroShape().word, wordY: 0.58, wordSize: 0.24, wordOp: 1, side: 0, split: 0 },
+      { id: "jelly-carousel", anchorOff: 0.45, x: 0.5, y: 0.52, rVw: 0.27, rot: 0, shape: () => ROLES[s.carousel], word: () => ROLES[s.carousel].word, wordY: 0.30, wordSize: 0.20, wordOp: 1, side: 1, split: 0 },
+      { id: "jelly-day-intro", anchorOff: 0.45, x: 0.5, y: 0.66, rVw: 0.24, rot: -0.06, shape: () => ROLES[0], word: () => "ONE DAY", wordY: 0.62, wordSize: 0.18, wordOp: 0.9, side: 0, split: 0 },
+      ...DAY.map((d, i): Stop => ({
+        id: `jelly-day-${i}`, anchorOff: 0.5, x: 0.5, y: 0.92, rVw: 0.34, rot: i % 2 ? 0.1 : -0.1,
+        shape: () => roleById(d.role), word: () => d.word, wordY: 0.86, wordSize: 0.19, wordOp: 0.85, side: 0, split: 0,
+      })),
+      { id: "jelly-split", anchorOff: 0.35, x: 0.5, y: 0.54, rVw: 0.21, rot: 0, shape: () => ROLES[0], word: () => "POWERS", wordY: 0.50, wordSize: 0.20, wordOp: 1, side: 0, split: 0 },
+      { id: "jelly-split", anchorOff: 1.25, x: 0.5, y: 0.56, rVw: 0.17, rot: 0.05, shape: () => ROLES[0], word: () => "POWERS", wordY: 0.52, wordSize: 0.20, wordOp: 1, side: 0, split: 1 },
+      { id: "jelly-split", anchorOff: 2.05, x: 0.5, y: 0.56, rVw: 0.23, rot: 0, shape: () => ROLES[0], word: () => "ONE CARD", wordY: 0.52, wordSize: 0.18, wordOp: 1, side: 0, split: 0 },
+      { id: "jelly-demos", anchorOff: 0.5, x: 0.90, y: 0.20, rVw: 0.10, rot: 0.12, shape: () => ROLES[8], word: () => "LIVE", wordY: 0.18, wordSize: 0.16, wordOp: 0.7, side: 0, split: 0 },
+      { id: "jelly-steps", anchorOff: 0.5, x: 0.08, y: 0.22, rVw: 0.10, rot: -0.12, shape: () => ROLES[1], word: () => "STEPS", wordY: 0.20, wordSize: 0.16, wordOp: 0.7, side: 0, split: 0 },
+      { id: "jelly-features", anchorOff: 0.5, x: 0.92, y: 0.22, rVw: 0.10, rot: 0.12, shape: () => ROLES[6], word: () => "SMART", wordY: 0.20, wordSize: 0.16, wordOp: 0.7, side: 0, split: 0 },
+      { id: "jelly-why", anchorOff: 0.5, x: 0.08, y: 0.22, rVw: 0.10, rot: -0.12, shape: () => ROLES[3], word: () => "WHY?", wordY: 0.20, wordSize: 0.16, wordOp: 0.7, side: 0, split: 0 },
+      { id: "jelly-approval", anchorOff: 0.5, x: 0.5, y: 0.72, rVw: 0.26, rot: 0,
+        shape: () => (s.approvalShape ? SPECIAL[s.approvalShape] : ROLES[0]),
+        word: () => (s.approvalShape ? SPECIAL[s.approvalShape].word : "BOSS"), wordY: 0.68, wordSize: 0.20, wordOp: 1, side: 0, split: 0 },
+      { id: "jelly-pricing", anchorOff: 0.55, x: 0.5, y: 0.44, rVw: 0.27, rot: 0, shape: () => SPECIAL.coin, word: () => "₹499", wordY: 0.42, wordSize: 0.20, wordOp: 1, side: 0, split: 0 },
+      { id: "jelly-faq", anchorOff: 0.45, x: 0.5, y: 0.46, rVw: 0.27, rot: -0.05, shape: () => SPECIAL.question, word: () => "Hmm", wordY: 0.44, wordSize: 0.24, wordOp: 1, side: 0, split: 0 },
+      { id: "jelly-faq", anchorOff: 1.35, x: 0.88, y: 0.30, rVw: 0.14, rot: 0.1, shape: () => SPECIAL.question, word: () => "Hmm", wordY: 0.28, wordSize: 0.18, wordOp: 0.6, side: 0, split: 0 },
+      { id: "jelly-footer", anchorOff: 0.5, x: 0.5, y: 0.56, rVw: 0.31, rot: 0, shape: () => ROLES[0], word: () => "GROWX", wordY: 0.54, wordSize: 0.24, wordOp: 1, side: 0, split: 0 },
+    ];
+
+    let raf = 0, last = performance.now(), running = true;
     const resize = () => {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       canvas.width = window.innerWidth * dpr;
       canvas.height = window.innerHeight * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (!s.started) { s.x = window.innerWidth / 2; s.y = window.innerHeight / 2; s.started = true; }
     };
     resize();
     window.addEventListener("resize", resize);
     const onVis = () => { running = !document.hidden; last = performance.now(); };
     document.addEventListener("visibilitychange", onVis);
+    const onPointer = (e: PointerEvent) => {
+      s.pointerX = e.clientX / window.innerWidth;
+      s.pointerY = e.clientY / window.innerHeight;
+    };
+    window.addEventListener("pointermove", onPointer, { passive: true });
 
-    const hexLerp = (a: string, b: string, k: number) => {
-      const pa = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16));
-      const pb = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16));
-      return `rgb(${pa.map((v, i) => Math.round(v + (pb[i] - v) * k)).join(",")})`;
+    const spring = (pos: number, vel: number, target: number, k: number, damp: number, f: number) => {
+      vel = (vel + (target - pos) * k * f) * Math.pow(damp, f);
+      return [pos + vel * f, vel] as const;
     };
 
-    const drawAccessory = (cx: number, cy: number, R: number, shape: Shape, t: number) => {
+    const drawFeature = (cx: number, cy: number, R: number, shape: Shape, scale: number) => {
+      if (shape.feature === "none" || scale <= 0.01) return;
       ctx.save();
-      ctx.strokeStyle = "rgba(36,18,7,0.85)"; ctx.fillStyle = "rgba(36,18,7,0.85)";
+      ctx.translate(cx, cy); ctx.scale(scale, scale); ctx.translate(-cx, -cy);
+      ctx.globalAlpha = Math.min(1, scale);
+      ctx.strokeStyle = "rgba(36,18,7,0.88)"; ctx.fillStyle = "rgba(36,18,7,0.88)";
       ctx.lineWidth = Math.max(3, R * 0.05); ctx.lineCap = "round"; ctx.lineJoin = "round";
-      switch (shape.accessory) {
+      const white = "rgba(255,255,255,0.94)";
+      switch (shape.feature) {
+        case "hardhat":
+          ctx.beginPath(); ctx.arc(cx, cy - R * 0.52, R * 0.52, Math.PI, 0); ctx.closePath();
+          ctx.fillStyle = "#FFC400"; ctx.fill();
+          ctx.beginPath(); ctx.roundRect(cx - R * 0.68, cy - R * 0.58, R * 1.36, R * 0.16, R * 0.08);
+          ctx.fillStyle = "#FFB300"; ctx.fill();
+          ctx.beginPath(); ctx.roundRect(cx - R * 0.13, cy - R * 1.12, R * 0.26, R * 0.3, R * 0.1);
+          ctx.fillStyle = "#FFD54F"; ctx.fill();
+          break;
         case "lens":
-          ctx.beginPath(); ctx.arc(cx, cy + R * 0.34, R * 0.26, 0, TAU);
-          ctx.fillStyle = "rgba(255,255,255,0.35)"; ctx.fill(); ctx.stroke();
-          ctx.beginPath(); ctx.arc(cx, cy + R * 0.34, R * 0.12, 0, TAU); ctx.fillStyle = "rgba(36,18,7,0.8)"; ctx.fill();
+          ctx.beginPath(); ctx.arc(cx, cy + R * 0.36, R * 0.27, 0, TAU);
+          ctx.fillStyle = "rgba(255,255,255,0.38)"; ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.arc(cx, cy + R * 0.36, R * 0.13, 0, TAU); ctx.fillStyle = "rgba(36,18,7,0.85)"; ctx.fill();
+          ctx.beginPath(); ctx.arc(cx - R * 0.05, cy + R * 0.3, R * 0.04, 0, TAU); ctx.fillStyle = "#fff"; ctx.fill();
           break;
         case "blades":
-          ctx.beginPath(); ctx.moveTo(cx - R * 0.3, cy + R * 0.55); ctx.lineTo(cx + R * 0.3, cy + R * 0.18);
-          ctx.moveTo(cx + R * 0.3, cy + R * 0.55); ctx.lineTo(cx - R * 0.3, cy + R * 0.18); ctx.stroke();
+          ctx.lineWidth = Math.max(4, R * 0.06);
+          ctx.beginPath();
+          ctx.moveTo(cx - R * 0.32, cy + R * 0.6); ctx.lineTo(cx + R * 0.32, cy + R * 0.16);
+          ctx.moveTo(cx + R * 0.32, cy + R * 0.6); ctx.lineTo(cx - R * 0.32, cy + R * 0.16); ctx.stroke();
+          ctx.beginPath(); ctx.arc(cx - R * 0.36, cy + R * 0.66, R * 0.1, 0, TAU); ctx.stroke();
+          ctx.beginPath(); ctx.arc(cx + R * 0.36, cy + R * 0.66, R * 0.1, 0, TAU); ctx.stroke();
           break;
         case "tooth":
           ctx.beginPath();
-          ctx.moveTo(cx - R * 0.22, cy + R * 0.3);
-          ctx.quadraticCurveTo(cx, cy + R * 0.16, cx + R * 0.22, cy + R * 0.3);
-          ctx.quadraticCurveTo(cx + R * 0.26, cy + R * 0.62, cx + R * 0.1, cy + R * 0.62);
-          ctx.quadraticCurveTo(cx, cy + R * 0.44, cx - R * 0.1, cy + R * 0.62);
-          ctx.quadraticCurveTo(cx - R * 0.26, cy + R * 0.62, cx - R * 0.22, cy + R * 0.3);
-          ctx.fillStyle = "rgba(255,255,255,0.92)"; ctx.fill();
+          ctx.moveTo(cx - R * 0.24, cy + R * 0.3);
+          ctx.quadraticCurveTo(cx, cy + R * 0.14, cx + R * 0.24, cy + R * 0.3);
+          ctx.quadraticCurveTo(cx + R * 0.28, cy + R * 0.66, cx + R * 0.11, cy + R * 0.66);
+          ctx.quadraticCurveTo(cx, cy + R * 0.46, cx - R * 0.11, cy + R * 0.66);
+          ctx.quadraticCurveTo(cx - R * 0.28, cy + R * 0.66, cx - R * 0.24, cy + R * 0.3);
+          ctx.fillStyle = white; ctx.fill();
           break;
         case "ring":
-          ctx.beginPath(); ctx.arc(cx, cy + R * 0.42, R * 0.2, 0, TAU);
-          ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.lineWidth = R * 0.09; ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(cx, cy + R * 0.08); ctx.lineTo(cx + R * 0.12, cy + R * 0.24); ctx.lineTo(cx - R * 0.12, cy + R * 0.24); ctx.closePath();
-          ctx.fillStyle = "rgba(255,255,255,0.95)"; ctx.fill();
+          ctx.beginPath(); ctx.arc(cx, cy + R * 0.44, R * 0.21, 0, TAU);
+          ctx.strokeStyle = white; ctx.lineWidth = R * 0.09; ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(cx, cy + R * 0.06); ctx.lineTo(cx + R * 0.14, cy + R * 0.24); ctx.lineTo(cx - R * 0.14, cy + R * 0.24);
+          ctx.closePath(); ctx.fillStyle = white; ctx.fill();
           break;
         case "note":
-          ctx.font = `${R * 0.62}px system-ui, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-          ctx.fillStyle = "rgba(255,255,255,0.92)"; ctx.fillText("♪", cx, cy + R * 0.42);
+          ctx.font = `${R * 0.66}px ${s.bodyFont}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillStyle = white; ctx.fillText("♪", cx, cy + R * 0.44);
           break;
         case "leaf":
-          ctx.beginPath(); ctx.ellipse(cx, cy + R * 0.42, R * 0.13, R * 0.26, 0.5, 0, TAU);
-          ctx.fillStyle = "rgba(255,255,255,0.85)"; ctx.fill();
+          ctx.beginPath(); ctx.ellipse(cx, cy + R * 0.44, R * 0.14, R * 0.28, 0.5, 0, TAU);
+          ctx.fillStyle = "rgba(255,255,255,0.88)"; ctx.fill();
+          ctx.beginPath(); ctx.moveTo(cx - R * 0.12, cy + R * 0.66); ctx.quadraticCurveTo(cx, cy + R * 0.44, cx + R * 0.13, cy + R * 0.2);
+          ctx.strokeStyle = "rgba(71,24,6,0.5)"; ctx.lineWidth = Math.max(2, R * 0.03); ctx.stroke();
           break;
         case "phone":
-          ctx.beginPath(); ctx.roundRect(cx - R * 0.2, cy + R * 0.14, R * 0.4, R * 0.56, R * 0.08);
-          ctx.fillStyle = "rgba(255,255,255,0.92)"; ctx.fill();
-          ctx.beginPath(); ctx.arc(cx, cy + R * 0.6, R * 0.045, 0, TAU); ctx.fillStyle = shape.body; ctx.fill();
+          ctx.beginPath(); ctx.roundRect(cx - R * 0.21, cy + R * 0.1, R * 0.42, R * 0.6, R * 0.09);
+          ctx.fillStyle = white; ctx.fill();
+          ctx.beginPath(); ctx.arc(cx, cy + R * 0.34, R * 0.11, 0, TAU); ctx.fillStyle = css(shape.body); ctx.fill();
+          ctx.beginPath(); ctx.roundRect(cx - R * 0.12, cy + R * 0.52, R * 0.24, R * 0.07, R * 0.035);
+          ctx.fillStyle = "rgba(36,18,7,0.35)"; ctx.fill();
           break;
         case "check":
-          ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = R * 0.17;
-          ctx.beginPath(); ctx.moveTo(cx - R * 0.42, cy + R * 0.05); ctx.lineTo(cx - R * 0.12, cy + R * 0.38); ctx.lineTo(cx + R * 0.46, cy - R * 0.34); ctx.stroke();
+          ctx.strokeStyle = "#1E9E57"; ctx.lineWidth = R * 0.34;
+          ctx.beginPath();
+          ctx.moveTo(cx - R * 0.85, cy + R * 0.05); ctx.lineTo(cx - R * 0.28, cy + R * 0.72); ctx.lineTo(cx + R * 0.95, cy - R * 0.78);
+          ctx.stroke();
           break;
         case "clock": {
-          const a = t * 0.8;
-          ctx.beginPath(); ctx.arc(cx - R * 0.62, cy - R * 0.78, R * 0.2, 0, TAU); ctx.fill();
-          ctx.beginPath(); ctx.arc(cx + R * 0.62, cy - R * 0.78, R * 0.2, 0, TAU); ctx.fill();
-          ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = R * 0.09;
-          ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * R * 0.5, cy + Math.sin(a) * R * 0.5);
-          ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a * 12) * R * 0.34, cy + Math.sin(a * 12) * R * 0.34); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(cx - R * 0.4, cy + R * 0.95); ctx.lineTo(cx - R * 0.55, cy + R * 1.18);
-          ctx.moveTo(cx + R * 0.4, cy + R * 0.95); ctx.lineTo(cx + R * 0.55, cy + R * 1.18);
-          ctx.strokeStyle = "rgba(36,18,7,0.85)"; ctx.stroke();
+          const a = s.t * 0.9;
+          ctx.fillStyle = css(shape.body);
+          ctx.beginPath(); ctx.arc(cx - R * 0.72, cy - R * 0.82, R * 0.3, 0, TAU); ctx.fill();
+          ctx.beginPath(); ctx.arc(cx + R * 0.72, cy - R * 0.82, R * 0.3, 0, TAU); ctx.fill();
+          ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = R * 0.16;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a - Math.PI / 2) * R * 0.85, cy + Math.sin(a - Math.PI / 2) * R * 0.85);
+          ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a * 12 - Math.PI / 2) * R * 0.58, cy + Math.sin(a * 12 - Math.PI / 2) * R * 0.58);
+          ctx.stroke();
+          ctx.strokeStyle = "rgba(36,18,7,0.88)"; ctx.lineWidth = R * 0.1;
+          ctx.beginPath();
+          ctx.moveTo(cx - R * 0.5, cy + R * 1.0); ctx.lineTo(cx - R * 0.72, cy + R * 1.34);
+          ctx.moveTo(cx + R * 0.5, cy + R * 1.0); ctx.lineTo(cx + R * 0.72, cy + R * 1.34);
+          ctx.stroke();
           break;
         }
-        case "coin":
-          ctx.font = `${R * 0.95}px "Bagel Fat One", system-ui, sans-serif`;
+        case "coin": case "question": case "letter":
+          ctx.font = `${R * 1.9}px ${s.displayFont}`;
           ctx.textAlign = "center"; ctx.textBaseline = "middle";
-          ctx.fillStyle = "rgba(255,255,255,0.95)"; ctx.fillText("₹", cx, cy + R * 0.06);
-          ctx.beginPath(); ctx.arc(cx, cy, R * 0.78, 0, TAU);
-          ctx.strokeStyle = "rgba(255,255,255,0.55)"; ctx.lineWidth = R * 0.05; ctx.stroke();
-          break;
-        case "question":
-          ctx.font = `${R * 1.05}px "Bagel Fat One", system-ui, sans-serif`;
-          ctx.textAlign = "center"; ctx.textBaseline = "middle";
-          ctx.fillStyle = "rgba(255,255,255,0.95)"; ctx.fillText("?", cx, cy + R * 0.08);
+          ctx.fillStyle = css(shape.body);
+          ctx.fillText(shape.glyph ?? "?", cx, cy + R * 0.12);
           break;
       }
       ctx.restore();
     };
 
     const drawBlob = (
-      cx: number, cy: number, R: number, from: Shape, to: Shape, morph: number,
-      squash: number, t: number, happy: number, blink: number, letter: string, tilt = 0,
+      cx: number, cy: number, R: number, shape: Shape, radii: Float32Array,
+      opts: { squash?: number; stretchA?: number; stretch?: number; happy?: number; blink?: number;
+        featureScale?: number; eyeSqueeze?: number; alpha?: number; rot?: number } = {},
     ) => {
-      const breathe = s.reduced ? 0 : Math.sin(t * 1.7) * 0.03;
-      const sx = 1 + squash * 0.16 + breathe, sy = 1 - squash * 0.14 - breathe;
+      const t = s.t;
+      const breathe = s.reduced ? 0 : Math.sin(t * 1.7) * 0.026;
+      const yaw = s.reduced ? 1 : 1 - Math.abs(Math.sin(t * 0.32)) * 0.1;
+      const sq = opts.squash ?? 0;
+      let sx = (1 + sq * 0.16 + breathe) * yaw;
+      let sy = 1 - sq * 0.14 - breathe;
+      const stretch = opts.stretch ?? 0;
       ctx.save();
-      ctx.translate(cx, cy); ctx.rotate(tilt); ctx.translate(-cx, -cy);
-      ctx.beginPath(); ctx.ellipse(cx, cy + R * 0.94, R * 0.72, R * 0.14, 0, 0, TAU);
-      ctx.fillStyle = "rgba(59,29,8,0.14)"; ctx.fill();
-      const pts: [number, number][] = [];
-      const N = 110;
-      for (let i = 0; i < N; i++) {
-        const th = (i / N) * TAU;
-        const wob = s.reduced ? 0 : Math.sin(th * 5 + t * 2.6) * 0.012;
-        const r = R * ((from.profile(th) * (1 - morph) + to.profile(th) * morph) + wob);
-        pts.push([cx + Math.cos(th) * r * sx, cy + Math.sin(th) * r * sy]);
-      }
+      ctx.globalAlpha = opts.alpha ?? 1;
+      ctx.translate(cx, cy);
+      ctx.rotate(opts.rot ?? 0);
+      if (stretch > 0.01) { ctx.rotate(opts.stretchA ?? 0); sx *= 1 + stretch; sy *= 1 - stretch * 0.62; ctx.rotate(-(opts.stretchA ?? 0)); }
+      /* halo + ground shadow */
+      ctx.beginPath(); ctx.ellipse(0, R * 0.98, R * 0.74, R * 0.15, 0, 0, TAU);
+      ctx.fillStyle = "rgba(59,29,8,0.15)"; ctx.fill();
+      const halo = ctx.createRadialGradient(0, 0, R * 0.4, 0, 0, R * 1.55);
+      halo.addColorStop(0, css(shape.body, 0.22)); halo.addColorStop(1, css(shape.body, 0));
+      ctx.beginPath(); ctx.arc(0, 0, R * 1.55, 0, TAU); ctx.fillStyle = halo; ctx.fill();
+
       const path = new Path2D();
-      pts.forEach(([x, y], i) => (i === 0 ? path.moveTo(x, y) : path.lineTo(x, y)));
+      for (let i = 0; i <= N; i++) {
+        const th = ((i % N) / N) * TAU;
+        const wob = s.reduced ? 0 : Math.sin(3 * th + t * 2.2) * 0.014 + Math.sin(5 * th - t * 1.7) * 0.01;
+        const r = R * (radii[i % N] + wob);
+        const px = Math.cos(th) * r * sx, py = Math.sin(th) * r * sy;
+        if (i === 0) path.moveTo(px, py); else path.lineTo(px, py);
+      }
       path.closePath();
-      const grad = ctx.createRadialGradient(cx - R * 0.35, cy - R * 0.45, R * 0.1, cx, cy, R * 1.25);
-      grad.addColorStop(0, hexLerp(to.body, "#FFFFFF", 0.45));
-      grad.addColorStop(0.55, to.body);
-      grad.addColorStop(1, hexLerp(to.body, "#000000", 0.18));
-      ctx.save(); ctx.globalAlpha = 0.94; ctx.fillStyle = grad; ctx.fill(path); ctx.restore();
+      const grad = ctx.createRadialGradient(-R * 0.38, -R * 0.48, R * 0.08, 0, 0, R * 1.3);
+      grad.addColorStop(0, css(mix(shape.body, [255, 255, 255], 0.5), 0.82));
+      grad.addColorStop(0.55, css(shape.body, 0.86));
+      grad.addColorStop(1, css(mix(shape.body, [0, 0, 0], 0.16), 0.88));
+      ctx.fillStyle = grad; ctx.fill(path);
+
       ctx.save(); ctx.clip(path);
-      for (let i = 0; i < 7; i++) {
-        const bx = cx + Math.sin(t * 0.5 + i * 2.4) * R * 0.55;
-        const by = cy + ((t * 14 + i * 47) % (R * 1.7)) - R * 0.85;
-        ctx.beginPath(); ctx.arc(bx, by, 3 + (i % 3) * 2.4, 0, TAU);
-        ctx.fillStyle = "rgba(255,255,255,0.35)"; ctx.fill();
+      for (let i = 0; i < 9; i++) { // internal bubbles
+        const bx = Math.sin(t * 0.45 + i * 2.4) * R * 0.58;
+        const by = ((t * 16 + i * 53) % (R * 1.9)) - R * 0.95;
+        ctx.beginPath(); ctx.arc(bx, by, 2.5 + (i % 3) * 2.6, 0, TAU);
+        ctx.fillStyle = "rgba(255,255,255,0.38)"; ctx.fill();
       }
-      ctx.beginPath(); ctx.ellipse(cx - R * 0.34, cy - R * 0.52, R * 0.34, R * 0.15, -0.6, 0, TAU);
-      ctx.fillStyle = "rgba(255,255,255,0.55)"; ctx.fill();
+      ctx.beginPath(); ctx.ellipse(-R * 0.36, -R * 0.54, R * 0.36, R * 0.15, -0.6, 0, TAU);
+      ctx.fillStyle = "rgba(255,255,255,0.55)"; ctx.fill(); // specular arc
+      ctx.beginPath(); ctx.arc(-R * 0.52, -R * 0.38, R * 0.055, 0, TAU);
+      ctx.fillStyle = "rgba(255,255,255,0.8)"; ctx.fill(); // specular dot
+      ctx.beginPath(); ctx.arc(0, 0, R * 0.97, Math.PI * 0.15, Math.PI * 0.62);
+      ctx.strokeStyle = "rgba(255,255,255,0.35)"; ctx.lineWidth = R * 0.05; ctx.stroke(); // rim light
       ctx.restore();
-      for (let i = 0; i < 3; i++) {
-        const a = t * (0.5 + i * 0.17) + i * 2.1;
-        ctx.beginPath(); ctx.arc(cx + Math.cos(a) * R * 1.22, cy + Math.sin(a) * R * 0.92, R * (0.055 + i * 0.018), 0, TAU);
-        ctx.fillStyle = to.body; ctx.globalAlpha = 0.85; ctx.fill(); ctx.globalAlpha = 1;
+
+      for (let i = 0; i < 4; i++) { // satellite droplets
+        const a = t * (0.42 + i * 0.15) + i * 1.7;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * R * 1.24, Math.sin(a) * R * 0.94, R * (0.045 + i * 0.016), 0, TAU);
+        ctx.fillStyle = css(shape.body, 0.85); ctx.fill();
       }
-      if (letter) {
-        ctx.fillStyle = "rgba(255,255,255,0.9)";
-        ctx.font = `${R * 0.9}px "Bagel Fat One", system-ui, sans-serif`;
-        ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText(letter.toUpperCase(), cx, cy + R * 0.42);
-      } else if (to.accessory) {
-        drawAccessory(cx, cy, R, to, t);
-      }
-      /* eyes — skip when accessory occupies face centre */
-      if (!["check", "coin", "question", "clock"].includes(to.accessory ?? "")) {
-        const eyeY = cy - R * 0.14, eyeDX = R * 0.3;
-        const squeeze = morph < 1 ? Math.sin(morph * Math.PI) : 0;
-        const open = Math.max(0.06, (1 - blink) * (1 - squeeze * 0.92));
-        ctx.strokeStyle = "#241207"; ctx.fillStyle = "#241207";
-        ctx.lineWidth = Math.max(3, R * 0.045); ctx.lineCap = "round";
-        [-1, 1].forEach((side) => {
-          const ex = cx + side * eyeDX;
-          if (happy > 0.4) {
-            ctx.beginPath(); ctx.arc(ex, eyeY + R * 0.05, R * 0.13, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
-          } else {
-            ctx.beginPath(); ctx.ellipse(ex, eyeY, R * 0.085, R * 0.14 * open, 0, 0, TAU); ctx.fill();
-            if (open > 0.4) { ctx.beginPath(); ctx.arc(ex + R * 0.03, eyeY - R * 0.05, R * 0.028, 0, TAU); ctx.fillStyle = "#fff"; ctx.fill(); ctx.fillStyle = "#241207"; }
+
+      drawFeature(0, 0, R, shape, opts.featureScale ?? 1);
+
+      /* eyes — the emotion channel */
+      const glyphy = ["check", "clock", "coin", "question", "letter"].includes(shape.feature);
+      const eyeY = shape.eyeY * R;
+      const lookX = (s.pointerX - 0.5) * R * 0.14, lookY = (s.pointerY - 0.5) * R * 0.08;
+      const open = Math.max(0.05, (1 - (opts.blink ?? 0)) * (1 - (opts.eyeSqueeze ?? 0) * 0.92));
+      ctx.strokeStyle = "#241207"; ctx.fillStyle = "#241207";
+      ctx.lineWidth = Math.max(3, R * 0.045); ctx.lineCap = "round";
+      [-1, 1].forEach((side) => {
+        const ex = side * R * 0.3 + lookX, ey = eyeY + lookY;
+        if ((opts.happy ?? 0) > 0.4) {
+          ctx.beginPath(); ctx.arc(ex, ey + R * 0.06, R * 0.13, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+        } else {
+          ctx.beginPath(); ctx.ellipse(ex, ey, R * 0.085, R * 0.145 * open, 0, 0, TAU); ctx.fill();
+          if (open > 0.4) {
+            ctx.beginPath(); ctx.arc(ex + R * 0.03, ey - R * 0.05, R * 0.028, 0, TAU);
+            ctx.fillStyle = "#fff"; ctx.fill(); ctx.fillStyle = "#241207";
           }
-        });
-        if (!to.accessory) {
-          ctx.beginPath(); ctx.arc(cx, cy + R * 0.1, R * 0.16, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
         }
+      });
+      if (!glyphy && shape.feature === "none") {
+        ctx.beginPath(); ctx.arc(lookX * 0.5, R * 0.12, R * 0.16, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
       }
       ctx.restore();
     };
@@ -393,128 +497,292 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       raf = requestAnimationFrame(frame);
       if (!running) return;
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const f = Math.min(3, dt * 60); // frame units for spring constants
       s.t += dt;
       const w = window.innerWidth, h = window.innerHeight;
-      s.morph = Math.min(1, s.morph + dt * 1.9);
-      s.squashV += (-90 * s.squash - 7.5 * s.squashV) * dt;
-      s.squash += s.squashV * dt;
-      s.happy = Math.max(0, s.happy - dt * 0.7);
+      const p = window.scrollY + h * 0.55;
+
+      /* --- scroll-stop blending --- */
+      const anchors = stops.map((st) => {
+        const el = document.getElementById(st.id);
+        return el ? el.offsetTop + st.anchorOff * h : Number.MAX_SAFE_INTEGER;
+      });
+      let i = 0;
+      while (i < stops.length - 2 && p > anchors[i + 1]) i++;
+      const span = Math.max(1, anchors[i + 1] - anchors[i]);
+      const bt = smooth((p - anchors[i]) / span);
+      const A = stops[i], B = stops[i + 1];
+      const L = (a: number, b: number) => a + (b - a) * bt;
+      const near = bt < 0.5 ? A : B;
+      const targetShape = near.shape();
+      if (s.shapeKey !== (s.letterShape && near.id === "jelly-hero" ? "letter" : targetShape.id)) {
+        setShape(targetShape, s.letterShape && near.id === "jelly-hero" ? "letter" : undefined);
+      }
+      const tx = L(A.x, B.x) * w, ty = L(A.y, B.y) * h;
+      const tr = Math.min(L(A.rVw, B.rVw) * w, 330, h * 0.46) * (1 - 0.045 * s.pieces.length);
+      const trot = L(A.rot, B.rot);
+      const sideOp = L(A.side, B.side), splitT = L(A.split, B.split);
+
+      /* --- springs: position / radius / rotation (under-damped) --- */
+      const dragK = s.dragging ? 0.16 : 0.042, dragDamp = s.dragging ? 0.68 : 0.865;
+      [s.x, s.vx] = spring(s.x, s.vx, tx + s.dragDX, dragK, dragDamp, f);
+      [s.y, s.vy] = spring(s.y, s.vy, ty + s.dragDY, dragK, dragDamp, f);
+      [s.r, s.vr] = spring(s.r, s.vr, tr, 0.05, 0.84, f);
+      [s.rot, s.vrot] = spring(s.rot, s.vrot, trot, 0.045, 0.85, f);
+      s.squashV = (s.squashV + (-0.09 * s.squash) * f * 8) * Math.pow(0.86, f);
+      s.squash += s.squashV * f * 0.12;
+
+      /* --- per-vertex morph springs --- */
+      let energy = 0;
+      for (let v = 0; v < N; v++) {
+        const target = s.shape.profile((v / N) * TAU);
+        s.vel[v] = (s.vel[v] + (target - s.radii[v]) * 0.055 * f) * Math.pow(0.80, f);
+        s.radii[v] += s.vel[v] * f;
+        energy += Math.abs(s.vel[v]);
+      }
+      energy /= N;
+      [s.featureT, s.featureV] = spring(s.featureT, s.featureV, 1, 0.06, 0.79, f);
+      const featureScale = Math.max(0, easeOutBack(Math.min(1, s.featureT)));
+
+      /* --- colour theming: body fast, background lags (liquid lag) --- */
+      const bodyK = 1 - Math.pow(1 - 0.085, f), bgK = 1 - Math.pow(1 - 0.034, f);
+      s.body = mix(s.body, s.shape.body, bodyK);
+      s.bg = mix(s.bg, s.shape.bg, bgK);
+      root.style.backgroundColor = css(s.bg);
+      document.body.style.backgroundColor = css(s.bg);
+
+      /* --- giant word (fixed DOM behind canvas) --- */
+      const wordEl = wordRef.current;
+      if (wordEl) {
+        const wText = near.word();
+        if (wText !== s.wordText) { s.wordText = wText; wordEl.textContent = wText; }
+        const wk = 1 - Math.pow(1 - 0.07, f);
+        s.wordX += (w / 2 - s.wordX) * wk;
+        s.wordY += (L(A.wordY, B.wordY) * h - s.wordY) * wk;
+        s.wordSize += (Math.min(L(A.wordSize, B.wordSize) * w, 230) - s.wordSize) * wk;
+        s.wordOp += (L(A.wordOp, B.wordOp) - s.wordOp) * wk;
+        wordEl.style.transform = `translate(-50%,-50%) translate(${s.wordX}px,${s.wordY}px)`;
+        wordEl.style.fontSize = `${s.wordSize}px`;
+        wordEl.style.opacity = String(s.wordOp);
+      }
+
+      /* --- idle life --- */
+      s.happy = Math.max(0, s.happy - dt * 0.65);
       s.nextBlink -= dt;
-      if (s.nextBlink <= 0) { s.blink = 1; s.nextBlink = 2.2 + Math.random() * 2.4; }
+      if (s.nextBlink <= 0) { s.blink = 1; s.nextBlink = 2.1 + Math.random() * 2.8; }
       s.blink = Math.max(0, s.blink - dt * 7);
-      if (!s.dragging) { s.dragX *= Math.pow(0.001, dt); s.dragY *= Math.pow(0.001, dt); }
-      /* lerp toward section target — lag sells mass */
-      const k = s.reduced ? 1 : 1 - Math.pow(0.0015, dt);
-      s.x += (s.tx - s.x) * k; s.y += (s.ty - s.y) * k; s.r += (s.tr - s.r) * k;
-      s.tilt *= Math.pow(0.05, dt);
+      const bob = s.reduced ? 0 : Math.sin(s.t * 1.4) * 6;
+      const cx = s.x, cy = s.y + bob;
+      const pinch = Math.min(0.3, energy * 2.4); // volume-preserving morph pinch
 
       ctx.clearRect(0, 0, w, h);
-      const R = Math.min(w, h) * s.r;
-      const cx = w * s.x + s.dragX;
-      const cy = h * s.y + s.dragY + (s.reduced ? 0 : Math.sin(s.t * 1.4) * 6);
 
-      /* giant blurred word behind blob */
-      ctx.save();
-      ctx.font = `${Math.min(w * 0.22, 190)}px "Bagel Fat One", system-ui, sans-serif`;
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.globalAlpha = 0.09 + s.morph * 0.06;
-      ctx.fillStyle = s.shape.ink;
-      ctx.filter = "blur(2px)";
-      ctx.fillText(s.word, cx, cy - R * 0.1);
-      ctx.restore();
-
-      /* powers minis budding */
-      if (s.powers > 0.02 && s.section === "powers") {
-        POWERS.forEach((label, i) => {
-          const a = (i / POWERS.length) * TAU - Math.PI / 2;
-          const dist = R * 2.1 * s.powers;
-          const mx = cx + Math.cos(a) * dist, my = cy + Math.sin(a) * dist * 0.82;
-          const mini = ROLES[(i + 1) % ROLES.length];
-          drawBlob(mx, my, R * 0.42 * s.powers, mini, mini, 1, Math.sin(s.t * 3 + i) * 0.2, s.t + i, s.powers, s.blink, "");
-          ctx.save();
-          ctx.font = `700 ${Math.max(12, R * 0.17)}px Figtree, system-ui, sans-serif`;
-          ctx.textAlign = "center"; ctx.fillStyle = s.shape.ink;
-          ctx.globalAlpha = s.powers;
-          ctx.fillText(label, mx, my + R * 0.62 * s.powers);
-          ctx.restore();
+      /* carousel side blobs, half-cropped */
+      if (sideOp > 0.02) {
+        [-1, 1].forEach((side) => {
+          const idx = ((s.carousel + side) % ROLES.length + ROLES.length) % ROLES.length;
+          const sh = ROLES[idx];
+          const radii = new Float32Array(N);
+          for (let v = 0; v < N; v++) radii[v] = sh.profile((v / N) * TAU);
+          drawBlob(side < 0 ? -s.r * 0.25 : w + s.r * 0.25, h * 0.54, s.r * 0.72, sh, radii,
+            { alpha: sideOp, happy: 0.2, blink: s.blink, featureScale: 1, rot: side * -0.08 });
         });
       }
 
-      drawBlob(cx, cy, R, s.from, s.shape, easeOutBack(s.morph), s.squash, s.t, s.happy, s.blink,
-        s.section === "hero" ? s.letter : "", s.tilt);
+      /* split minis bud / melt */
+      if (splitT > 0.02) {
+        POWERS.forEach((label, idx) => {
+          const a = (idx / POWERS.length) * TAU - Math.PI / 2;
+          const dist = s.r * 2.35 * splitT;
+          const mx = cx + Math.cos(a) * dist, my = cy + Math.sin(a) * dist * 0.8;
+          const sh = ROLES[(idx + 1) % ROLES.length];
+          const radii = new Float32Array(N);
+          for (let v = 0; v < N; v++) radii[v] = sh.profile((v / N) * TAU);
+          drawBlob(mx, my, s.r * 0.44 * splitT, sh, radii,
+            { alpha: splitT, happy: splitT, blink: s.blink, featureScale: splitT, rot: (idx - 2.5) * 0.09 });
+          ctx.save();
+          ctx.font = `800 ${Math.max(12, s.r * 0.16)}px ${s.bodyFont}`;
+          ctx.textAlign = "center"; ctx.fillStyle = s.shape.ink; ctx.globalAlpha = splitT;
+          ctx.fillText(label, mx, my + s.r * 0.72 * splitT);
+          ctx.restore();
+        });
+        if (splitT > 0.92) s.happy = Math.max(s.happy, 0.6);
+      }
 
-      /* torn pieces (hero) */
-      s.pieces.forEach((p, i) => {
-        const slotX = w * (0.16 + (i % 4) * 0.22), slotY = h * 0.86;
-        p.vx += (slotX - p.x) * 26 * dt; p.vy += (slotY - p.y) * 26 * dt;
-        p.vx *= Math.pow(0.002, dt); p.vy *= Math.pow(0.002, dt);
-        p.x += p.vx * dt; p.y += p.vy * dt;
-        const pr = ROLES[p.role];
-        drawBlob(p.x, p.y, Math.min(w, h) * 0.30 * 0.42, pr, pr, 1, Math.sin(s.t * 3 + p.born) * 0.25, s.t + p.born, p.happy, s.blink, "");
+      /* torn pieces (hero only) */
+      const heroZone = window.scrollY < h * 0.85;
+      if (heroZone || s.merging) {
+        s.pieces.forEach((pc, idx) => {
+          const slotX = w * (0.14 + (idx % 3) * 0.36) + (idx >= 3 ? w * 0.18 : 0);
+          const slotY = h * (idx < 3 ? 0.845 : 0.72);
+          const gx = s.merging ? cx : slotX, gy = s.merging ? cy : slotY;
+          [pc.x, pc.vx] = spring(pc.x, pc.vx, gx, 0.045, 0.85, f);
+          [pc.y, pc.vy] = spring(pc.y, pc.vy, gy, 0.045, 0.85, f);
+          let pEnergy = 0;
+          for (let v = 0; v < N; v++) {
+            const target = pc.shape.profile((v / N) * TAU);
+            pc.vel[v] = (pc.vel[v] + (target - pc.radii[v]) * 0.055 * f) * Math.pow(0.80, f);
+            pc.radii[v] += pc.vel[v] * f;
+            pEnergy += Math.abs(pc.vel[v]);
+          }
+          pc.happy = Math.max(0, pc.happy - dt * 0.65);
+          drawBlob(pc.x, pc.y, Math.min(w * 0.30, 330) * 0.42, pc.shape, pc.radii,
+            { happy: pc.happy, blink: s.blink, featureScale: 1, eyeSqueeze: Math.min(1, pEnergy / N * 3), rot: Math.sin(s.t * 1.3 + pc.born) * 0.07 });
+        });
+        if (s.merging && s.pieces.every((pc) => Math.hypot(pc.x - cx, pc.y - cy) < s.r * 0.55)) {
+          s.pieces = []; s.merging = false; s.happy = 1; s.squashV += 2.2;
+          burst(cx, cy, s.body, 18); pop(700);
+          setPieceInfo([]); setSelected(-1);
+        }
+      }
+
+      /* main character */
+      const dragDist = Math.hypot(s.dragDX, s.dragDY);
+      const stretch = s.dragging ? Math.min(0.34, dragDist / Math.max(1, s.r) * 0.22) : 0;
+      drawBlob(cx, cy, s.r, { ...s.shape, body: s.body }, s.radii, {
+        squash: s.squash + pinch, happy: s.happy, blink: s.blink,
+        featureScale, eyeSqueeze: Math.min(1, energy * 3.2), rot: s.rot,
+        stretch, stretchA: Math.atan2(s.dragDY, s.dragDX),
       });
+
+      /* particles */
+      s.particles = s.particles.filter((pt) => pt.life > 0);
+      s.particles.forEach((pt) => {
+        pt.life -= dt * 1.4; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 260 * dt;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r * Math.max(0, pt.life), 0, TAU);
+        ctx.fillStyle = css(pt.color, Math.max(0, pt.life) * 0.9); ctx.fill();
+      });
+
+      /* hit button follows the body */
+      const hit = hitRef.current;
+      if (hit) {
+        const d = s.r * 1.7;
+        hit.style.width = `${d}px`; hit.style.height = `${d}px`;
+        hit.style.transform = `translate(-50%,-50%) translate(${cx}px,${cy}px)`;
+        hit.style.pointerEvents = heroZone ? "auto" : "none";
+      }
     };
     raf = requestAnimationFrame(frame);
-    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", resize); document.removeEventListener("visibilitychange", onVis); };
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("pointermove", onPointer);
+      document.removeEventListener("visibilitychange", onVis);
+      document.body.style.backgroundColor = "";
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /* hero pointer interactions */
+  /* ==================== INTERACTIONS ==================== */
   const onPointerDown = (e: React.PointerEvent) => {
     const s = S.current;
-    s.dragging = true; s.downAt = performance.now(); s.downX = e.clientX; s.downY = e.clientY; s.moved = 0;
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    s.dragging = true; s.downX = e.clientX; s.downY = e.clientY;
+    s.downAt = performance.now(); s.moved = 0; s.dragDX = 0; s.dragDY = 0;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
   const onPointerMove = (e: React.PointerEvent) => {
     const s = S.current;
     if (!s.dragging) return;
     const dx = e.clientX - s.downX, dy = e.clientY - s.downY;
-    s.moved = Math.max(s.moved, Math.hypot(dx, dy));
-    s.dragX = dx * 0.45; s.dragY = dy * 0.45;
-    if (s.moved > window.innerWidth * 0.34 && s.pieces.length < 4) {
-      s.pieces.push({
-        x: window.innerWidth / 2 + dx * 0.5, y: window.innerHeight * 0.54 + dy * 0.5,
-        vx: dx * 2, vy: dy * 2, role: s.role, born: s.t, happy: 1,
-      });
-      s.happy = 1; s.squashV += 3;
-      setPieces(s.pieces.length); s.selected = s.pieces.length - 1;
-      s.dragging = false; s.dragX = 0; s.dragY = 0;
+    const dist = Math.hypot(dx, dy);
+    s.moved = Math.max(s.moved, dist);
+    const cap = Math.min(window.innerWidth * 0.40, 340);
+    const pull = Math.min(dist * 0.62, cap);
+    const a = Math.atan2(dy, dx);
+    s.dragDX = Math.cos(a) * pull; s.dragDY = Math.sin(a) * pull;
+    /* tear off a piece */
+    if (dist > Math.min(window.innerWidth * 0.33, 280) && s.pieces.length < 6 && !s.merging) {
+      const shape = s.letterShape ?? ROLES[s.role];
+      const radii = new Float32Array(N);
+      for (let v = 0; v < N; v++) radii[v] = shape.profile((v / N) * TAU);
+      const pc: Piece = {
+        id: Date.now() + s.pieces.length, shape, radii, vel: new Float32Array(N),
+        x: s.x + s.dragDX, y: s.y + s.dragDY, vx: dx * 0.06, vy: dy * 0.06, happy: 1, born: s.t,
+      };
+      s.pieces.push(pc);
+      setPieceInfo(s.pieces.map((p) => ({ id: p.id, label: p.shape.label })));
+      setSelected(s.pieces.length - 1);
+      s.happy = 1; s.squashV += 2.6;
+      burst(pc.x, pc.y, s.body, 12); pop(760);
+      s.dragging = false; s.dragDX = 0; s.dragDY = 0;
     }
   };
   const onPointerUp = () => {
     const s = S.current;
     if (!s.dragging) return;
     s.dragging = false;
-    if (s.moved < 8 && performance.now() - s.downAt < 350) { s.happy = 1; setRole(s.role + 1); }
-    else s.squashV += 2.6;
+    if (s.moved < 9 && performance.now() - s.downAt < 380) {
+      s.happy = 1; s.squashV += 2.4;
+      if (window.scrollY < window.innerHeight * 0.55 && !typed) setRole(s.role + 1);
+      else pop(560);
+    } else {
+      s.squashV += 2.8; pop(420);
+    }
+    s.dragDX = 0; s.dragDY = 0;
   };
 
   const onType = (v: string) => {
     setTyped(v);
     const s = S.current;
     const word = v.trim().toLowerCase();
-    if (!word) { s.letter = ""; setShape(ROLES[s.role]); return; }
-    const hit = Object.keys(KEYWORDS).find((k) => word.startsWith(k) || k.startsWith(word));
+    if (!word) { s.letterShape = null; setShape(ROLES[s.role]); return; }
+    const hit = Object.keys(KEYWORDS).find((k) => word.startsWith(k) || k.startsWith(word) || word.includes(k));
     if (hit) {
-      s.letter = "";
       const idx = ROLES.findIndex((r) => r.id === KEYWORDS[hit]);
-      if (s.selected >= 0 && s.pieces[s.selected]) { s.pieces[s.selected].role = idx; s.pieces[s.selected].happy = 1; }
-      else setRole(idx);
+      if (selected >= 0 && s.pieces[selected]) {
+        s.pieces[selected].shape = ROLES[idx];
+        s.pieces[selected].happy = 1;
+        setPieceInfo(s.pieces.map((p) => ({ id: p.id, label: p.shape.label })));
+        pop(640);
+      } else setRole(idx);
     } else {
-      s.letter = word[0]; s.squashV += 0.8;
-      setShape(ROLES[s.role], word[0].toUpperCase());
+      /* unknown word: jelly letter, hue from the text */
+      let hash = 0;
+      for (const ch of word) hash = (hash * 31 + ch.charCodeAt(0)) % 360;
+      const hue = hash / 360;
+      const hsl = (h: number, sat: number, li: number): RGB => {
+        const k = (n: number) => (n + h * 12) % 12;
+        const a = sat * Math.min(li, 1 - li);
+        const f = (n: number) => li - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+        return [f(0) * 255, f(8) * 255, f(4) * 255];
+      };
+      const letter: Shape = {
+        id: "letter", label: word, word: word.toUpperCase(),
+        body: hsl(hue, 0.85, 0.55), bg: hsl(hue, 0.9, 0.93),
+        ink: "#33200E", deep: "#241207", accent: css(hsl(hue, 0.85, 0.5)),
+        profile: () => SHRINK, feature: "letter", eyeY: -0.62, glyph: word[0].toUpperCase(),
+      };
+      if (selected >= 0 && s.pieces[selected]) {
+        s.pieces[selected].shape = letter; s.pieces[selected].happy = 1;
+        setPieceInfo(s.pieces.map((p) => ({ id: p.id, label: p.shape.label })));
+      } else {
+        s.letterShape = letter;
+        setShape(letter, "letter");
+      }
+      s.squashV += 0.7; pop(500 + (hash % 300));
     }
   };
 
   const merge = () => {
     const s = S.current;
-    s.pieces = []; s.selected = -1; s.happy = 1; s.squashV += 3;
-    setPieces(0);
+    if (!s.pieces.length) return;
+    s.merging = true; pop(620);
   };
 
   const moveCarousel = (dir: number) => {
     const next = ((S.current.carousel + dir) % ROLES.length + ROLES.length) % ROLES.length;
     S.current.carousel = next; setCarousel(next);
-    S.current.squashV += 2.6;
-    setShape(ROLES[next]);
+    S.current.squashV += 2.2; S.current.happy = 1;
+    setShape(ROLES[next]); pop(540 + next * 30);
+  };
+  const carouselTouch = useRef({ x: 0, y: 0 });
+  const onCarouselTouchStart = (e: React.TouchEvent) => {
+    carouselTouch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  };
+  const onCarouselTouchEnd = (e: React.TouchEvent) => {
+    const dx = e.changedTouches[0].clientX - carouselTouch.current.x;
+    const dy = e.changedTouches[0].clientY - carouselTouch.current.y;
+    if (Math.abs(dx) > 44 && Math.abs(dx) > Math.abs(dy)) moveCarousel(dx < 0 ? 1 : -1);
   };
 
   const answerApproval = (yes: boolean) => {
@@ -523,176 +791,178 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
     s.happy = yes ? 1 : 0;
     setApprovalMsg(yes ? "Done — consider it sent." : "Understood. I will ask again later.");
     setShape(SPECIAL[s.approvalShape]);
+    if (yes) burst(s.x, s.y, rgb("#2FBF71"), 20);
+    pop(yes ? 820 : 380);
   };
   const nextApproval = () => {
     S.current.approvalShape = "";
     setApprovalMsg("");
     setApproval((a) => (a + 1) % APPROVALS.length);
-    setShape(ROLES[0], "BOSS");
+    setShape(ROLES[0]);
   };
 
-  const role = ROLES[roleIdx];
-  const ink = theme.ink;
-
-  const pill = "jelly-pill inline-block font-black uppercase tracking-wide shadow-xl transition hover:brightness-110";
+  const pill = "jelly-pill inline-block uppercase shadow-xl";
   const sectionHead = (eyebrow: string, title: string, sub?: string) => (
     <div className="relative z-10 mx-auto max-w-2xl px-4 text-center">
-      <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/70 px-4 py-1.5 text-xs font-bold uppercase tracking-[0.18em] shadow-inner" style={{ color: ink }}>
-        <span className="size-2 rounded-full bg-[#FF7A00]" /> {eyebrow}
+      <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/70 px-4 py-1.5 text-xs font-extrabold tracking-[0.18em] uppercase shadow-inner">
+        <span className="size-2 rounded-full" style={{ background: "var(--accent)" }} /> {eyebrow}
       </p>
-      <h2 className="jelly-display mb-4 text-4xl leading-[1.08] tracking-tight md:text-6xl" style={{ color: ink }}>{title}</h2>
-      {sub && <p className="mx-auto max-w-xl text-base leading-relaxed font-medium opacity-70 sm:text-lg" style={{ color: ink }}>{sub}</p>}
+      <h2 className="jelly-display mb-4">{title}</h2>
+      {sub && <p className="mx-auto max-w-xl text-base leading-relaxed font-semibold opacity-70 sm:text-lg">{sub}</p>}
     </div>
   );
 
+  const role = ROLES[roleIdx];
+
   return (
-    <div ref={rootRef} className="jelly-home relative overflow-x-clip transition-colors duration-[900ms] [background-image:radial-gradient(120%_60%_at_50%_0%,rgba(255,255,255,0.55),transparent_60%)]" style={{ backgroundColor: theme.bg }}>
-      {/* persistent jelly canvas */}
-      <canvas ref={canvasRef} className="pointer-events-none fixed inset-0 z-[25]" aria-hidden="true" />
+    <div ref={rootRef} className="jelly-home relative overflow-x-clip" style={{ backgroundColor: "#FFF1E6" }}>
+      {/* opening veil flood */}
+      <div aria-hidden="true" className="jelly-veil pointer-events-none fixed inset-0 z-[60]"
+        style={{
+          background: "radial-gradient(circle at 50% 50%, #FF9E2C, #FF7A00 70%)",
+          clipPath: phase >= 1 ? "circle(120% at 50% 50%)" : "circle(0% at 50% 50%)",
+          opacity: phase >= 2 ? 0 : 1,
+        }} />
+      {/* giant word behind the translucent body */}
+      <div ref={wordRef} aria-hidden="true"
+        className="jelly-giant-word pointer-events-none fixed top-0 left-0 z-0">GROWX</div>
+      {/* the one persistent character */}
+      <canvas ref={canvasRef} className="pointer-events-none fixed inset-0 z-20" aria-hidden="true" />
+      <button ref={hitRef} type="button"
+        aria-label={`GrowX character as a ${role.label}. Activate to change profession. Drag to stretch, pull far to tear off a piece.`}
+        className="fixed top-0 left-0 z-30 cursor-pointer touch-pan-y rounded-full bg-transparent select-none"
+        onPointerDown={onPointerDown} onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); S.current.happy = 1; setRole(S.current.role + 1); } }}
+      />
 
       {/* frosted pill nav */}
-      <nav className="fixed inset-x-3 top-3 z-50 mx-auto flex max-w-4xl items-center justify-between gap-3 rounded-full border border-white/70 bg-white/65 py-2 pr-2 pl-5 shadow-[0_18px_40px_-18px_rgba(59,29,8,0.45)] backdrop-blur-xl transition-colors duration-700 sm:inset-x-6">
-        <div className="flex flex-col leading-none">
-          <span className="jelly-display text-lg sm:text-xl" style={{ color: ink }}>
-            Grow<span className="text-[#FF7A00]">X</span> Digital Card
+      <nav className={`jelly-nav-shell ${phase >= 3 ? "on" : ""} fixed inset-x-3 top-3 z-50 mx-auto flex max-w-4xl items-center justify-between gap-3 rounded-full border border-white/70 bg-white/65 py-2 pr-2 pl-5 shadow-[0_18px_40px_-18px_rgba(59,29,8,0.45)] backdrop-blur-xl sm:inset-x-6`}>
+        <div className={`jelly-nav-inner ${phase >= 4 ? "on" : ""} flex flex-col leading-none`}>
+          <span className="jelly-display text-lg sm:text-xl">
+            Grow<span style={{ color: "var(--accent)" }}>X</span> Digital Card
           </span>
-          <span className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.25em] opacity-50" style={{ color: ink }}>By GrowX Digitech</span>
+          <span className="mt-0.5 text-[9px] font-extrabold tracking-[0.25em] uppercase opacity-50">By GrowX Digitech</span>
         </div>
-        <div className="flex items-center gap-2 sm:gap-4">
-          <Link href="#pricing" className="hidden text-sm font-bold opacity-70 transition hover:opacity-100 sm:block" style={{ color: ink }}>Pricing</Link>
-          <Link href="/signup" className={`${pill} bg-[#2A1503] px-4 py-2.5 text-xs text-white sm:px-5 sm:text-sm`}>Create Free Card</Link>
+        <div className={`jelly-nav-inner ${phase >= 4 ? "on" : ""} flex items-center gap-2 sm:gap-4`}>
+          <Link href="#pricing" className="jelly-display hidden text-sm opacity-70 transition hover:opacity-100 sm:block">Pricing</Link>
+          <Link href="/signup" className={`${pill} px-4 py-2.5 text-xs text-white sm:px-5 sm:text-sm`} style={{ background: "var(--deep)" }}>Create Free Card</Link>
         </div>
       </nav>
 
       <main className="relative">
         {/* 1 — HERO */}
-        <section id="jelly-hero" className="relative flex min-h-svh flex-col items-center justify-start px-4 pt-28 pb-14 text-center">
-          <div className="relative z-10 max-w-4xl">
-            <p className="jelly-rise mb-5 inline-flex items-center gap-2 rounded-full bg-white/70 px-4 py-1.5 text-xs font-bold uppercase tracking-[0.18em] shadow-inner" style={{ color: ink }}>
-              <span className="size-2 rounded-full bg-[#FF7A00]" /> Digital Visiting Card · By GrowX Digitech
+        <section id="jelly-hero" className="relative flex min-h-svh flex-col items-center px-4 pt-28 pb-12 text-center">
+          <div className={`jelly-open ${phase >= 2 ? "on" : ""} relative z-10 max-w-4xl`}>
+            <p className="mb-5 inline-flex items-center gap-2 rounded-full bg-white/70 px-4 py-1.5 text-xs font-extrabold tracking-[0.18em] uppercase shadow-inner">
+              <span className="size-2 rounded-full" style={{ background: "var(--accent)" }} />
+              Digital Visiting Card · By GrowX Digitech
             </p>
-            <h1 className="jelly-rise jelly-display mb-5 text-[2.9rem] leading-[1.04] tracking-tight sm:text-6xl md:text-7xl" style={{ color: ink }}>
+            <h1 className="jelly-display mb-5">
               One link. Your business.
-              <span className="block text-[#FF7A00]">Your whole world.</span>
+              <span className="block" style={{ color: "var(--accent)" }}>Your whole world.</span>
             </h1>
-            <p className="jelly-rise mx-auto max-w-xl text-base leading-relaxed font-medium opacity-70 sm:text-lg" style={{ color: ink }}>
+            <p className="mx-auto max-w-xl text-base leading-relaxed font-semibold opacity-70 sm:text-lg">
               One character that becomes whatever your business needs.
               Tap him, pull him, or type your profession below.
             </p>
           </div>
 
-          <div
-            className="relative z-10 h-[42svh] w-full max-w-3xl cursor-pointer touch-pan-y select-none"
-            onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
-            role="img" aria-label={`GrowX character as a ${role.label}. Tap to change profession, or pull to tear off a piece.`}
-          >
-            <button
-              onClick={(e) => { e.stopPropagation(); setPaused((p) => !p); }}
-              onPointerDown={(e) => e.stopPropagation()}
-              className="jelly-pill absolute bottom-2 left-1 z-10 bg-white/80 px-4 py-2 text-sm font-bold shadow"
-              style={{ color: ink }} aria-label={paused ? "Play auto-change" : "Pause auto-change"}
-            >
-              {paused ? "Play" : "Pause"}
-            </button>
-            <p className="absolute right-1 bottom-3 hidden text-xs font-semibold opacity-50 sm:block" style={{ color: ink }}>
+          <div className="relative h-[44svh] w-full" aria-hidden="true">
+            <div className={`jelly-open ${phase >= 4 ? "on" : ""} absolute bottom-1 left-1 z-40 flex items-center gap-2`}>
+              <button onClick={() => setPaused((p) => !p)} aria-label={paused ? "Play auto-change" : "Pause auto-change"}
+                className="jelly-pill bg-white/85 px-4 py-2 text-sm shadow">{paused ? "Play" : "Pause"}</button>
+              <button onClick={() => setSound((v) => !v)} aria-label={sound ? "Mute sounds" : "Enable sounds"}
+                className="jelly-pill bg-white/85 p-2.5 shadow">
+                {sound ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+              </button>
+            </div>
+            <p className={`jelly-open ${phase >= 4 ? "on" : ""} absolute right-1 bottom-2 z-10 hidden text-xs font-bold opacity-50 sm:block`}>
               Tap to change · Pull hard and a piece comes off
             </p>
-            {pieces > 0 && (
-              <div className="absolute top-1 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2">
-                <span className="rounded-full bg-[#2A1503] px-3 py-1 text-xs font-bold text-white">{pieces} of 4 pieces out</span>
-                <button onClick={merge} onPointerDown={(e) => e.stopPropagation()} className="jelly-pill bg-[#FF7A00] px-4 py-1.5 text-xs font-bold text-white shadow">Merge</button>
+            {pieceInfo.length > 0 && (
+              <div className="absolute top-0 left-1/2 z-40 flex -translate-x-1/2 flex-wrap items-center justify-center gap-2">
+                <span className="rounded-full px-3 py-1 text-xs font-extrabold text-white" style={{ background: "var(--deep)" }}>
+                  {pieceInfo.length} of 6 pieces out
+                </span>
+                {pieceInfo.map((p, i) => (
+                  <button key={p.id} onClick={() => setSelected(i)}
+                    className={`jelly-pill px-3 py-1 text-xs capitalize shadow ${selected === i ? "text-white" : "bg-white/85"}`}
+                    style={selected === i ? { background: "var(--deep)" } : undefined}>{p.label}</button>
+                ))}
+                <button onClick={merge} className="jelly-pill px-4 py-1.5 text-xs text-white shadow" style={{ background: "var(--accent)" }}>Merge</button>
               </div>
             )}
           </div>
 
-          <div className="relative z-10 w-full max-w-xl">
-            <div className="jelly-rise flex items-center gap-2 rounded-full bg-[#2A1503] p-2 pl-6 shadow-2xl">
-              <label htmlFor="jelly-type" className="shrink-0 font-bold whitespace-nowrap text-white/85">Make my card for a</label>
-              <input
-                id="jelly-type" value={typed} onChange={(e) => onType(e.target.value)}
-                placeholder={placeholder} autoComplete="off"
-                className="min-w-0 flex-1 bg-transparent font-bold text-white outline-none placeholder:text-white/40"
-              />
-              <button
-                onClick={() => { setTyped(""); S.current.letter = ""; setRole(S.current.role + 1); }}
-                className="jelly-pill shrink-0 bg-white px-5 py-2.5 font-bold text-[#2A1503] shadow"
-              >Swap</button>
+          <div className={`jelly-input-open ${phase >= 5 ? "on" : ""} relative z-40 w-full max-w-xl`}>
+            <div className="jelly-capsule flex items-center gap-2 rounded-full p-2 pl-6" style={{ background: "var(--deep)" }}>
+              <label htmlFor="jelly-type" className="jelly-display shrink-0 whitespace-nowrap text-white/85">Make my card for a</label>
+              <input id="jelly-type" value={typed} onChange={(e) => onType(e.target.value)}
+                placeholder={placeholder} autoComplete="off" aria-label="Type your profession"
+                className="min-w-0 flex-1 bg-transparent text-white outline-none placeholder:text-white/40" />
+              <button onClick={() => { setTyped(""); S.current.letterShape = null; setRole(S.current.role + 1); }}
+                className="jelly-pill shrink-0 bg-white px-5 py-2.5 shadow" style={{ color: "var(--deep)" }}>Swap</button>
             </div>
-            <div className="jelly-rise mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-              <Link href="/signup" className={`${pill} bg-[#FF7A00] px-8 py-4 text-base text-white`}>Create Free Card →</Link>
-              <Link href="#demos" className={`${pill} bg-white/85 px-8 py-4 text-base`} ><span style={{ color: ink }}>View Demos</span></Link>
+            <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+              <Link href="/signup" className={`${pill} px-8 py-4 text-base text-white`} style={{ background: "var(--accent)" }}>Create Free Card →</Link>
+              <Link href="#demos" className={`${pill} bg-white/85 px-8 py-4 text-base`}>View Demos</Link>
             </div>
-            <p className="jelly-rise mt-5 text-sm font-medium opacity-70" style={{ color: ink }}>
-              card.growxdigitech.com/<span className="font-black">your-business</span>
+            <p className="mt-5 text-sm font-semibold opacity-70">
+              card.growxdigitech.com/<span className="font-extrabold">your-business</span>
               {" · "}Prefer help?{" "}
-              <Link href={whatsappUrl} target="_blank" rel="noreferrer" className="font-bold text-[#C85A00] underline">Chat on WhatsApp</Link>
+              <Link href={whatsappUrl} target="_blank" rel="noreferrer" className="font-extrabold underline" style={{ color: "var(--accent)" }}>Chat on WhatsApp</Link>
             </p>
           </div>
         </section>
 
         {/* 2 — PROFESSIONS CAROUSEL */}
-        <section id="jelly-carousel" className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden py-28 sm:py-32">
-          {sectionHead("Made for every profession", "He becomes who you are", "Swipe, or tap a character at the edge to bring it to the centre.")}
-          <div className="relative z-10 mt-6 flex h-[46svh] w-full items-center justify-between">
-            {[carousel - 1, carousel + 1].map((idx, side) => {
-              const r = ROLES[((idx % ROLES.length) + ROLES.length) % ROLES.length];
-              return (
-                <button
-                  key={side} onClick={() => moveCarousel(side === 0 ? -1 : 1)}
-                  aria-label={`Show ${r.label}`}
-                  className={`relative h-40 w-40 shrink-0 rounded-[46%] shadow-2xl transition-transform duration-500 hover:scale-105 sm:h-56 sm:w-56 ${side === 0 ? "-translate-x-1/2" : "translate-x-1/2"}`}
-                  style={{ background: `radial-gradient(circle at 35% 30%, #ffffff88, ${r.body} 55%, ${r.body})` }}
-                >
-                  <span className="absolute top-[16%] left-[18%] h-[16%] w-[38%] -rotate-[24deg] rounded-full bg-white/50 blur-[3px]" />
-                  <span className="absolute top-[40%] left-[31%] h-4 w-3 rounded-full bg-[#241207]" />
-                  <span className="absolute top-[40%] right-[31%] h-4 w-3 rounded-full bg-[#241207]" />
-                  <span className="absolute top-[52%] left-1/2 h-[12%] w-[26%] -translate-x-1/2 rounded-b-full border-b-4 border-[#241207]" />
-                  <span className="absolute -bottom-9 left-1/2 -translate-x-1/2 text-sm font-bold whitespace-nowrap capitalize opacity-60" style={{ color: ink }}>{r.label}</span>
-                </button>
-              );
-            })}
-          </div>
-          <div className="relative z-10 -mt-4 flex items-center gap-4 px-4 text-center">
-            <button onClick={() => moveCarousel(-1)} aria-label="Previous profession" className="jelly-pill bg-white/85 p-3 shadow" style={{ color: ink }}><ChevronLeft /></button>
+        <section id="jelly-carousel" className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden py-24"
+          onTouchStart={onCarouselTouchStart} onTouchEnd={onCarouselTouchEnd}>
+          {sectionHead("Made for every profession", "He becomes who you are", "Swipe, or tap an arrow to bring the next character to the centre.")}
+          <div className="relative h-[48svh] w-full" aria-hidden="true" />
+          <div className="relative z-40 flex items-center gap-4 px-4 text-center">
+            <button onClick={() => moveCarousel(-1)} aria-label="Previous profession" className="jelly-pill bg-white/85 p-3 shadow"><ChevronLeft /></button>
             <div className="max-w-md">
-              <h3 className="jelly-display text-3xl capitalize" style={{ color: ink }}>{ROLES[carousel].label}</h3>
-              <p className="mt-1 font-medium opacity-70" style={{ color: ink }}>{ROLES[carousel].desc}</p>
+              <h3 className="jelly-display text-3xl capitalize">{ROLES[carousel].label}</h3>
+              <p className="mt-1 font-semibold opacity-70">{ROLES[carousel].desc}</p>
             </div>
-            <button onClick={() => moveCarousel(1)} aria-label="Next profession" className="jelly-pill bg-white/85 p-3 shadow" style={{ color: ink }}><ChevronRight /></button>
+            <button onClick={() => moveCarousel(1)} aria-label="Next profession" className="jelly-pill bg-white/85 p-3 shadow"><ChevronRight /></button>
           </div>
         </section>
 
-        {/* 3 — BUSINESS DAY TIMELINE */}
-        <div className="relative">
-          <div className="px-4 pt-28 pb-4 sm:pt-32">
-            {sectionHead("One day, one card", "Your business day, handled", "Keep scrolling — he changes with every hour of your day.")}
-          </div>
-          {DAY.map((d, i) => (
-            <section key={d.time} id={`jelly-day-${i}`} className="relative flex min-h-svh flex-col items-center px-4 pt-20 text-center">
-              <div className="relative z-10 max-w-xl">
-                <p className="mx-auto mb-6 w-fit max-w-full rounded-full bg-[#2A1503] px-6 py-3 font-bold text-white shadow-2xl">{d.prompt}</p>
-                <h3 className="jelly-display mb-3 text-4xl md:text-5xl" style={{ color: ink }}>{d.title}</h3>
-                <p className="text-lg font-medium opacity-70" style={{ color: ink }}>{d.body}</p>
-              </div>
-              <div className="jelly-display pointer-events-none absolute bottom-[13svh] left-1/2 z-0 -translate-x-1/2 text-[21svh] leading-none whitespace-nowrap text-white/40 blur-[2px] select-none" aria-hidden="true">
-                {d.time}
-              </div>
-            </section>
-          ))}
+        {/* 3 — BUSINESS DAY */}
+        <div id="jelly-day-intro" className="relative flex min-h-[72svh] flex-col items-center px-4 pt-24 text-center">
+          {sectionHead("One day, one card", "Your business day, handled", "Keep scrolling — he changes with every hour of your day.")}
+          <div className="h-[36svh] w-full" aria-hidden="true" />
         </div>
+        {DAY.map((d, i) => (
+          <section key={d.time} id={`jelly-day-${i}`} className="relative flex min-h-svh flex-col items-center overflow-hidden px-4 pt-20 text-center">
+            <div className="relative z-10 max-w-xl">
+              <p className="jelly-display mx-auto mb-6 w-fit max-w-full rounded-full px-6 py-3 text-white shadow-2xl" style={{ background: "var(--deep)" }}>{d.prompt}</p>
+              <h3 className="jelly-display mb-3 text-4xl md:text-5xl">{d.title}</h3>
+              <p className="text-lg font-semibold opacity-70">{d.body}</p>
+            </div>
+            <div className="jelly-display pointer-events-none absolute bottom-[10svh] left-1/2 z-0 -translate-x-1/2 text-[20svh] leading-none whitespace-nowrap text-white/45 blur-[2px] select-none" aria-hidden="true">
+              {d.time}
+            </div>
+          </section>
+        ))}
 
-        {/* 4 — ONE CARD, MANY POWERS (split) */}
-        <section id="jelly-powers" className="relative flex min-h-svh flex-col items-center px-4 py-28 sm:py-32 text-center">
-          {sectionHead("One card. Every power.", "He splits into everything your card can do", "Keep scrolling — watch him divide, then melt back into one.")}
-          <div className="h-[52svh] w-full" aria-hidden="true" />
-          <p className="relative z-10 max-w-xl text-lg font-medium opacity-70" style={{ color: ink }}>
+        {/* 4 — SPLIT: ONE CARD, EVERY POWER */}
+        <section id="jelly-split" className="relative min-h-[240svh] px-4">
+          <div className="sticky top-24 flex flex-col items-center pt-10 text-center">
+            {sectionHead("One card. Every power.", "He splits into everything your card can do", "Keep scrolling — watch him divide, then melt back into one.")}
+          </div>
+          <div className="h-[150svh] w-full" aria-hidden="true" />
+          <p className="relative z-10 mx-auto max-w-xl pb-24 text-center text-lg font-semibold opacity-70">
             Call, WhatsApp, gallery, Google Reviews, Maps and an enquiry form —
             everything inside a single link. Your customers never download an app.
           </p>
         </section>
 
-        {/* 5 — LIVE CARD PREVIEWS (blob behind cards) */}
-        <section id="jelly-demos" className="relative px-4 py-28 sm:py-32">
+        {/* 5 — LIVE CARD PREVIEWS */}
+        <section id="jelly-demos" className="relative px-4 py-24">
           <div id="demos" className="scroll-mt-24">
             {sectionHead("Live examples", "Real cards. Real businesses.", "All three cards are live right now. Tap one to open it.")}
           </div>
@@ -702,11 +972,8 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
               { slug: "snehaa-mehndi-art", title: "Snehaa Mehndi Art Preview", h: "h-[580px] max-w-[280px] md:w-[280px] md:translate-y-10 md:rotate-[-5deg]" },
               { slug: "kanhaiya-lal-sons", title: "Kanhaiya Lal & Sons Preview", h: "h-[640px] max-w-[320px] md:w-[320px]" },
             ].map((c) => (
-              <Link
-                key={c.slug} href={`/${c.slug}`}
-                className={`block w-full ${c.h} rounded-[3rem] bg-white/70 p-2.5 shadow-2xl backdrop-blur transition-all duration-500 hover:z-40 hover:scale-[1.03] hover:rotate-0`}
-                style={{ boxShadow: "inset 0 2px 4px rgba(255,255,255,.8), inset 0 -4px 8px rgba(59,29,8,.15), 0 30px 60px rgba(59,29,8,.25)" }}
-              >
+              <Link key={c.slug} href={`/${c.slug}`}
+                className={`jelly-card block w-full ${c.h} rounded-[3rem] p-2.5 hover:z-40 hover:rotate-0`}>
                 <div className="relative h-full w-full overflow-hidden rounded-[2.6rem] bg-white shadow-inner">
                   <AutoScrollingIframe src={`/${c.slug}`} title={c.title} />
                 </div>
@@ -716,138 +983,137 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         </section>
 
         {/* 6 — STEPS */}
-        <section id="jelly-steps" className="relative px-4 py-28 sm:py-32">
+        <section id="jelly-steps" className="relative px-4 py-24">
           {sectionHead("Link in Bio & Digital Profile", "One Single Link to Share Your Entire Business", "Turn your Instagram bio into a digital visiting card & storefront. Connect, share, and grow your audience — from one link.")}
-          <div className="relative z-10 mx-auto mt-14 grid max-w-6xl gap-6 md:grid-cols-2 lg:grid-cols-4">
+          <div className="relative z-30 mx-auto mt-14 grid max-w-6xl gap-6 md:grid-cols-2 lg:grid-cols-4">
             {[
               { step: "01", title: "Create & Personalize Your Card", desc: "Pick a theme — 7+ on Paid, Theme 1 free. Add your logo and your card's colours come from it, plus your bio and contact, in minutes." },
               { step: "02", title: "Add Links, Services & Photos", desc: "Phone, WhatsApp, Instagram, YouTube, services, gallery and your Google Review link — everything a customer needs, in one place." },
               { step: "03", title: "Share Anywhere via Link & QR", desc: "Put your link in your Instagram bio, WhatsApp or email signature, or share it instantly with a QR code — on your shop counter or a printed card." },
               { step: "04", title: "Track & Convert Visitors", desc: "See card views and link clicks, and let customers call, WhatsApp or leave a Google Review straight from your card." },
             ].map((s) => (
-              <div key={s.step} className="rounded-[2.5rem] border border-white/70 bg-white/75 p-8 shadow-[0_24px_50px_-24px_rgba(59,29,8,0.35)] backdrop-blur transition-transform duration-500 hover:-translate-y-2 hover:rotate-[-1deg]">
-                <div className="jelly-display mb-5 text-3xl text-[#FF7A00]">{s.step}</div>
-                <h3 className="jelly-display mb-3 text-xl" style={{ color: ink }}>{s.title}</h3>
-                <p className="text-[15px] leading-relaxed font-medium opacity-70" style={{ color: ink }}>{s.desc}</p>
+              <div key={s.step} className="jelly-card rounded-[2.5rem] p-8">
+                <div className="jelly-display mb-5 text-3xl" style={{ color: "var(--accent)" }}>{s.step}</div>
+                <h3 className="jelly-display mb-3 text-xl">{s.title}</h3>
+                <p className="text-[15px] leading-relaxed font-semibold opacity-70">{s.desc}</p>
               </div>
             ))}
           </div>
         </section>
 
         {/* 7 — FEATURES */}
-        <section id="jelly-features" className="relative px-4 py-28 sm:py-32">
+        <section id="jelly-features" className="relative px-4 py-24">
           {sectionHead("Features", "Everything you need to network smartly", "Your digital card is a mini-website that stores your entire professional identity.")}
-          <div className="relative z-10 mx-auto mt-14 grid max-w-6xl gap-6 md:grid-cols-3">
+          <div className="relative z-30 mx-auto mt-14 grid max-w-6xl gap-6 md:grid-cols-3">
             {[
               { icon: <Smartphone className="h-8 w-8 text-[#FF7A00]" />, title: "Mobile Optimized", desc: "Designed to look and feel exactly like a native app on any smartphone screen." },
               { icon: <QrCode className="h-8 w-8 text-[#7C5CFF]" />, title: "Custom QR Code", desc: "Instantly share your card physically with an auto-generated high-resolution QR." },
               { icon: <Share2 className="h-8 w-8 text-[#2FBF71]" />, title: "One-Click Share", desc: "Send your card directly to WhatsApp, SMS, Email, or let them save your vCard." },
             ].map((f) => (
-              <div key={f.title} className="rounded-[2.5rem] border border-white/70 bg-white/75 p-8 shadow-[0_24px_50px_-24px_rgba(59,29,8,0.35)] backdrop-blur transition-transform duration-500 hover:-translate-y-2 hover:rotate-[1deg]">
+              <div key={f.title} className="jelly-card rounded-[2.5rem] p-8">
                 <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-white shadow-inner">{f.icon}</div>
-                <h3 className="jelly-display mb-3 text-xl" style={{ color: ink }}>{f.title}</h3>
-                <p className="text-[15px] leading-relaxed font-medium opacity-70" style={{ color: ink }}>{f.desc}</p>
+                <h3 className="jelly-display mb-3 text-xl">{f.title}</h3>
+                <p className="text-[15px] leading-relaxed font-semibold opacity-70">{f.desc}</p>
               </div>
             ))}
           </div>
         </section>
 
         {/* 8 — WHY GROWX */}
-        <section id="jelly-why" className="relative px-4 py-28 sm:py-32">
+        <section id="jelly-why" className="relative px-4 py-24">
           {sectionHead("Why GrowX Digital Card", "Not another template. A card built around your business.", "Big card apps give you a form to fill. We give you a finished card — and four things they don't.")}
-          <div className="relative z-10 mx-auto mt-14 grid max-w-6xl gap-6 md:grid-cols-2">
+          <div className="relative z-30 mx-auto mt-14 grid max-w-6xl gap-6 md:grid-cols-2">
             {[
               { icon: <Palette className="h-8 w-8 text-[#FF7A00]" />, title: "Your logo sets the theme", desc: "Upload your logo and your card's colours are generated from it automatically. No template that looks like everyone else's — your card looks like your brand." },
               { icon: <MessageCircle className="h-8 w-8 text-[#2FBF71]" />, title: "WhatsApp, done for you", desc: "We set up your WhatsApp button, enquiry form and contact links for you. You don't touch a single setting — message us and it's ready in 24 hours." },
               { icon: <Star className="h-8 w-8 text-[#F5B301]" />, title: "Google Review machine", desc: "Your QR code takes customers straight to your Google Review page. Every scan is a chance at another 5-star review — more reviews, more calls, no extra app." },
               { icon: <BadgePercent className="h-8 w-8 text-[#FF4D8D]" />, title: "₹499/year. That's it.", desc: "Big apps charge $6–8 every single month. One GrowX card costs ₹499 a year in India — about $9 a year anywhere else — with everything included. No monthly bill, ever." },
             ].map((f) => (
-              <div key={f.title} className="rounded-[2.5rem] border border-white/70 bg-white/75 p-8 shadow-[0_24px_50px_-24px_rgba(59,29,8,0.35)] backdrop-blur transition-transform duration-500 hover:-translate-y-2">
+              <div key={f.title} className="jelly-card rounded-[2.5rem] p-8">
                 <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-white shadow-inner">{f.icon}</div>
-                <h3 className="jelly-display mb-3 text-xl" style={{ color: ink }}>{f.title}</h3>
-                <p className="text-[15px] leading-relaxed font-medium opacity-70" style={{ color: ink }}>{f.desc}</p>
+                <h3 className="jelly-display mb-3 text-xl">{f.title}</h3>
+                <p className="text-[15px] leading-relaxed font-semibold opacity-70">{f.desc}</p>
               </div>
             ))}
           </div>
         </section>
 
         {/* 9 — APPROVAL DEMO */}
-        <section id="jelly-approval" className="relative flex min-h-svh flex-col items-center px-4 py-28 sm:py-32 text-center">
+        <section id="jelly-approval" className="relative flex min-h-svh flex-col items-center px-4 py-24 text-center">
           {sectionHead("You stay in control", "He does the work. You make the call.", "Nothing goes out without your approval. Try it:")}
-          <div className="relative z-30 mt-12 w-full max-w-md rounded-[2.5rem] bg-white/80 p-8 shadow-2xl backdrop-blur">
-            <p className="text-lg font-bold" style={{ color: ink }}>{APPROVALS[approval]}</p>
+          <div className="jelly-card relative z-30 mt-12 w-full max-w-md rounded-[2.5rem] p-8">
+            <p className="text-lg font-extrabold">{APPROVALS[approval]}</p>
             {approvalMsg ? (
               <>
-                <p className="mt-4 font-bold text-[#1E7A4C]">{approvalMsg}</p>
-                <button onClick={nextApproval} className={`${pill} mt-6 bg-[#2A1503] px-6 py-3 text-sm text-white`}>What else?</button>
+                <p className="mt-4 font-extrabold text-[#1E7A4C]">{approvalMsg}</p>
+                <button onClick={nextApproval} className={`${pill} mt-6 px-6 py-3 text-sm text-white`} style={{ background: "var(--deep)" }}>What else?</button>
               </>
             ) : (
               <div className="mt-6 flex justify-center gap-3">
                 <button onClick={() => answerApproval(true)} className={`${pill} bg-[#2FBF71] px-8 py-3.5 text-white`}>Yes, go</button>
-                <button onClick={() => answerApproval(false)} className={`${pill} bg-white px-8 py-3.5`}><span style={{ color: ink }}>Not yet</span></button>
+                <button onClick={() => answerApproval(false)} className={`${pill} bg-white px-8 py-3.5`}>Not yet</button>
               </div>
             )}
           </div>
-          <div className="h-[42svh] w-full" aria-hidden="true" />
+          <div className="h-[44svh] w-full" aria-hidden="true" />
         </section>
 
         {/* 10 — PRICING */}
-        <section id="jelly-pricing" className="relative px-4 py-28 sm:py-32">
+        <section id="jelly-pricing" className="relative px-4 py-24">
           <div id="pricing" className="scroll-mt-24">
             {sectionHead("Simple pricing", "One price. Everything included.", "Start free. Upgrade when your business is ready.")}
           </div>
-          <div className="h-[27svh] w-full" aria-hidden="true" />
+          <div className="h-[34svh] w-full" aria-hidden="true" />
           <div className="relative z-30 mx-auto grid max-w-4xl gap-8 md:grid-cols-2">
-            <div className="relative flex flex-col rounded-[3rem] bg-white/80 p-9 shadow-2xl backdrop-blur transition-transform duration-500 hover:-translate-y-2">
-              <h3 className="jelly-display mb-2 text-3xl" style={{ color: ink }}>Free</h3>
-              <p className="mb-6 font-medium opacity-70" style={{ color: ink }}>Try your card before you pay</p>
-              <div className="jelly-display mb-8 text-5xl" style={{ color: ink }}>₹0<span className="text-lg opacity-60"> — free forever</span></div>
+            <div className="jelly-card relative flex flex-col rounded-[3rem] p-9">
+              <h3 className="jelly-display mb-2 text-3xl">Free</h3>
+              <p className="mb-6 font-semibold opacity-70">Try your card before you pay</p>
+              <div className="jelly-display mb-8 text-5xl">₹0<span className="text-lg opacity-60"> — free forever</span></div>
               <ul className="mb-8 flex-1 space-y-4">
                 {["1 Custom Digital Card Link", "Theme 1 only", "All Contact Fields", "1 Service", "Image Gallery (up to 2 images)", "Social Media Links (up to 2)", "vCard Download", "Dynamic QR Code"].map((c) => (
-                  <li key={c} className="flex items-start gap-3 font-medium" style={{ color: ink }}>
+                  <li key={c} className="flex items-start gap-3 font-semibold">
                     <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#2FBF71]" /><span>{c}</span>
                   </li>
                 ))}
               </ul>
-              <p className="mb-8 -mt-4 text-sm opacity-60" style={{ color: ink }}>No cover photo, no Google Review widget, no other themes — those are Paid.</p>
-              <Link href="/signup" className={`${pill} bg-white px-6 py-4 text-center`}><span style={{ color: ink }}>Create Free Card</span></Link>
+              <p className="mb-8 -mt-4 text-sm font-semibold opacity-60">No cover photo, no Google Review widget, no other themes — those are Paid.</p>
+              <Link href="/signup" className={`${pill} bg-white px-6 py-4 text-center`}>Create Free Card</Link>
             </div>
-            <div className="relative flex flex-col rounded-[3rem] bg-[#2A1503] p-9 shadow-2xl transition-transform duration-500 hover:-translate-y-2 md:scale-[1.03]">
-              <div className="jelly-pill absolute top-0 right-8 -translate-y-1/2 bg-[#FF7A00] px-4 py-1.5 text-xs font-black tracking-wider text-white uppercase">Most Popular</div>
-              <h3 className="jelly-display mb-2 text-3xl text-white">Paid</h3>
-              <p className="mb-6 font-medium text-white/70">Everything in Free, plus the full card</p>
-              <div className="jelly-display mb-8 text-5xl text-white">₹499<span className="text-lg text-white/60">/year</span></div>
-              <p className="mb-8 -mt-4 text-sm text-white/60">Outside India: <span className="font-bold text-white">$9/year</span> — same card, same features.</p>
+            <div className="jelly-card relative flex flex-col rounded-[3rem] p-9 text-white md:scale-[1.03]" style={{ background: "var(--deep)" }}>
+              <div className="jelly-pill absolute top-0 right-8 -translate-y-1/2 px-4 py-1.5 text-xs text-white" style={{ background: "var(--accent)" }}>Most Popular</div>
+              <h3 className="jelly-display mb-2 text-3xl">Paid</h3>
+              <p className="mb-6 font-semibold text-white/70">Everything in Free, plus the full card</p>
+              <div className="jelly-display mb-8 text-5xl">₹499<span className="text-lg text-white/60">/year</span></div>
+              <p className="mb-8 -mt-4 text-sm font-semibold text-white/60">Outside India: <span className="font-extrabold text-white">$9/year</span> — same card, same features.</p>
               <ul className="mb-8 flex-1 space-y-4">
                 {["All themes (7+) — including any new theme we launch in future", "Product & Services Catalog (up to 10 services)", "Image Gallery (up to 30 images)", "Social Media Links (unlimited)", "Cover Photo", "Google Review Widget", "Customer Enquiry Form", "NFC Card Integration"].map((c) => (
-                  <li key={c} className="flex items-start gap-3 font-medium text-white/90">
+                  <li key={c} className="flex items-start gap-3 font-semibold text-white/90">
                     <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#C2EF4E]" /><span>{c}</span>
                   </li>
                 ))}
               </ul>
-              <Link href={whatsappUrl} target="_blank" rel="noreferrer" className={`${pill} bg-[#FF7A00] px-6 py-4 text-center text-white`}>Contact on WhatsApp</Link>
+              <Link href={whatsappUrl} target="_blank" rel="noreferrer" className={`${pill} px-6 py-4 text-center text-white`} style={{ background: "var(--accent)" }}>Contact on WhatsApp</Link>
             </div>
           </div>
         </section>
 
         {/* 11 — FAQ */}
-        <section id="jelly-faq" className="relative px-4 py-28 sm:py-32">
+        <section id="jelly-faq" className="relative px-4 py-24">
           {sectionHead("Questions, answered", "Questions? Good.")}
-          <div className="h-[26svh] w-full" aria-hidden="true" />
+          <div className="h-[34svh] w-full" aria-hidden="true" />
           <div className="relative z-30 mx-auto max-w-2xl space-y-4">
             {FAQS.map((f, i) => (
-              <div key={f.q} className="overflow-hidden rounded-[2rem] border border-white/70 bg-white/85 shadow-[0_24px_50px_-24px_rgba(59,29,8,0.35)] backdrop-blur">
-                <button
-                  onClick={() => setFaqOpen(faqOpen === i ? -1 : i)}
+              <div key={f.q} className="jelly-card overflow-hidden rounded-[2rem]">
+                <button onClick={() => setFaqOpen(faqOpen === i ? -1 : i)}
                   className="flex w-full items-center justify-between gap-4 px-7 py-5 text-left"
-                  aria-expanded={faqOpen === i}
-                >
-                  <span className="jelly-display text-lg" style={{ color: ink }}>{f.q}</span>
-                  <span className="jelly-pill shrink-0 bg-[#FF7A00] px-3.5 py-1 font-black text-white">{faqOpen === i ? "−" : "+"}</span>
+                  aria-expanded={faqOpen === i}>
+                  <span className="jelly-display text-lg">{f.q}</span>
+                  <span className="jelly-pill shrink-0 px-3.5 py-1 text-white" style={{ background: "var(--accent)" }}>{faqOpen === i ? "−" : "+"}</span>
                 </button>
-                <div className={`grid transition-all duration-500 ${faqOpen === i ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
+                <div className={`grid transition-all duration-500 ${faqOpen === i ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
+                  style={{ transitionTimingFunction: "cubic-bezier(.34,1.7,.4,1)" }}>
                   <div className="overflow-hidden">
-                    <p className="px-7 pb-6 leading-relaxed font-medium opacity-75" style={{ color: ink }}>{f.a}</p>
+                    <p className="px-7 pb-6 leading-relaxed font-semibold opacity-75">{f.a}</p>
                   </div>
                 </div>
               </div>
@@ -856,34 +1122,29 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         </section>
 
         {/* 12 — FOOTER BOOKEND */}
-        <section id="jelly-footer" className="relative flex min-h-svh flex-col items-center justify-end px-4 pt-28 pb-12 text-center">
+        <section id="jelly-footer" className="relative flex min-h-svh flex-col items-center justify-end px-4 pt-24 pb-12 text-center">
           <div className="relative z-10 max-w-3xl">
-            <h2 className="jelly-display mb-4 text-5xl leading-[1.02] md:text-7xl" style={{ color: ink }}>
+            <h2 className="jelly-display mb-4">
               Ready to grow?
-              <span className="block text-[#FF7A00]">Your card is waiting.</span>
+              <span className="block" style={{ color: "var(--accent)" }}>Your card is waiting.</span>
             </h2>
           </div>
-          <div className="h-[44svh] w-full" aria-hidden="true" />
-          <div className="relative z-30 flex w-full max-w-xl flex-col justify-center gap-3 sm:flex-row">
-            <Link href="/signup" className={`${pill} flex-1 bg-[#FF7A00] px-8 py-4 text-base text-white`}>Create Free Card →</Link>
-            <Link href={whatsappUrl} target="_blank" rel="noreferrer" className={`${pill} flex-1 bg-[#2A1503] px-8 py-4 text-base text-white`}>
+          <div className="h-[46svh] w-full" aria-hidden="true" />
+          <div className="relative z-40 flex w-full max-w-xl flex-col justify-center gap-3 sm:flex-row">
+            <Link href="/signup" className={`${pill} flex-1 px-8 py-4 text-base text-white`} style={{ background: "var(--accent)" }}>Create Free Card →</Link>
+            <Link href={whatsappUrl} target="_blank" rel="noreferrer" className={`${pill} flex-1 px-8 py-4 text-base text-white`} style={{ background: "var(--deep)" }}>
               <span className="inline-flex items-center gap-2">Chat on WhatsApp <ArrowRight className="h-4 w-4" /></span>
             </Link>
           </div>
           <footer className="relative z-10 mt-14">
-            <p className="font-medium opacity-60" style={{ color: ink }}>© {new Date().getFullYear()} GrowX Digital Card. All rights reserved.</p>
-            <p className="mt-2 text-sm opacity-60" style={{ color: ink }}>
+            <p className="font-semibold opacity-60">© {new Date().getFullYear()} GrowX Digital Card. All rights reserved.</p>
+            <p className="mt-2 text-sm font-semibold opacity-60">
               A product of{" "}
-              <Link href="https://growxdigitech.com" target="_blank" rel="noreferrer" className="font-bold text-[#C85A00] hover:underline">GrowX Digitech</Link>
+              <Link href="https://growxdigitech.com" target="_blank" rel="noreferrer" className="font-extrabold hover:underline" style={{ color: "var(--accent)" }}>GrowX Digitech</Link>
             </p>
           </footer>
         </section>
       </main>
     </div>
   );
-}
-
-function easeOutBack(x: number) {
-  const c = 1.70158;
-  return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2);
 }
