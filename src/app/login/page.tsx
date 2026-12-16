@@ -3,13 +3,14 @@
 import { createClient } from "@/lib/supabase/client";
 import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Loader2, Lock } from "lucide-react";
+import { Loader2, Lock, Mail, Eye, EyeOff } from "lucide-react";
 
 function LoginForm() {
   const searchParams = useSearchParams();
   // Pre-filled when signup redirects an already-registered user here.
   const [email, setEmail] = useState(searchParams.get("email") ?? "");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const router = useRouter();
@@ -56,68 +57,84 @@ function LoginForm() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 border-t-4 border-blue-600">
-      <div className="w-full max-w-sm p-8 bg-white rounded-2xl shadow-xl border border-gray-100">
-        <div className="flex flex-col items-center mb-8">
-          <div className="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mb-4 text-blue-600">
-            <Lock className="w-8 h-8" />
-          </div>
-          <h1 className="text-2xl font-bold text-gray-900">Admin Login</h1>
-          <p className="text-sm text-gray-500 mt-2">Sign in to manage your digital cards</p>
-        </div>
+    <>
+      <h1 className="jelly-auth-title">Welcome back</h1>
+      <p className="jelly-auth-sub">Sign in to manage your digital card</p>
 
+      <div className="mt-7">
         {alreadyRegistered && (
-          <div className="p-3 bg-blue-50 border border-blue-100 text-blue-700 text-sm rounded-lg mb-6 text-center">
+          <div className="jelly-auth-info" role="status">
             Your account already exists. Please log in with your password.
           </div>
         )}
 
         {error && (
-          <div className="p-3 bg-red-50 border border-red-100 text-red-600 text-sm rounded-lg mb-6 text-center">
+          <div className="jelly-auth-error" role="alert">
             {error}
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-            <input
-              type="email"
-              required
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none transition-all"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
+            <label htmlFor="login-email" className="jelly-auth-label">Email</label>
+            <div className="relative">
+              <Mail className="jelly-auth-field-icon" aria-hidden="true" />
+              <input
+                id="login-email"
+                type="email"
+                required
+                autoComplete="email"
+                placeholder="your@email.com"
+                className="jelly-auth-input jelly-auth-input-icon"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>
-            <input
-              type="password"
-              required
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none transition-all"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
+            <label htmlFor="login-password" className="jelly-auth-label">Password</label>
+            <div className="relative">
+              <Lock className="jelly-auth-field-icon" aria-hidden="true" />
+              <input
+                id="login-password"
+                type={showPassword ? "text" : "password"}
+                required
+                autoComplete="current-password"
+                placeholder="Your password"
+                className="jelly-auth-input jelly-auth-input-icon jelly-auth-input-eye"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="jelly-auth-eye-btn"
+              >
+                {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+              </button>
+            </div>
           </div>
-          <div className="text-right -mt-3">
-            <a href="/forgot-password" className="text-sm text-blue-600 hover:underline">Forgot password?</a>
+          <div className="-mt-2 text-right">
+            <a href="/forgot-password" className="jelly-auth-link text-sm">Forgot password?</a>
           </div>
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg shadow-sm hover:shadow-md transition-all active:scale-[0.98] disabled:opacity-60 flex items-center justify-center gap-2"
+            className="jelly-pill jelly-auth-submit"
           >
-            {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+            {loading && <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />}
             {loading ? "Signing in..." : "Sign In"}
           </button>
         </form>
-        <p className="text-center text-sm text-gray-500 mt-6">
+        <p className="jelly-auth-alt">
           Don&apos;t have an account?{" "}
-          <a href="/signup" className="text-blue-600 font-medium hover:underline">Sign up free →</a>
+          <a href="/signup" className="jelly-auth-link">Sign up free →</a>
         </p>
       </div>
-    </div>
+    </>
   );
+
 }
 
 export default function LoginPage() {

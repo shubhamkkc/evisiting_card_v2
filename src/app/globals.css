@@ -144,13 +144,12 @@ body {
 .jelly-giant-word {
   font-family: var(--font-jelly-display), var(--font-jelly-body), system-ui, sans-serif;
   color: rgba(255,255,255,.95);
-  filter: blur(1.2px);
   white-space: nowrap; line-height: 1; user-select: none;
 }
 .jelly-card {
   border: 1px solid rgba(255,255,255,.75);
-  background: rgba(255,255,255,.78);
-  backdrop-filter: blur(14px);
+  background: rgba(255,255,255,.68);
+  backdrop-filter: blur(10px);
   box-shadow: inset 0 2px 4px rgba(255,255,255,.8), inset 0 -4px 8px rgba(59,29,8,.08), 0 24px 50px -24px rgba(59,29,8,.35);
   transition: transform .55s var(--spring);
 }
@@ -182,4 +181,166 @@ body {
 .jelly-rupee {
   font-family: var(--font-jelly-body), system-ui, sans-serif;
   font-weight: 800; font-size: .82em; letter-spacing: -.02em;
+}
+
+/* ===== Jelly auth pages (login / signup / forgot / reset) =====
+   Same theme as the jelly homepage, scoped under .jelly-auth so no
+   other page changes. Fonts via next/font variables (jelly-fonts.ts). */
+.jelly-auth {
+  --spring: cubic-bezier(.34, 1.7, .4, 1);
+  --ink: #3b1d08;
+  --deep: #2a1503;
+  --accent: #ff7a00;
+  position: relative;
+  overflow-x: clip;
+  background: #ffb673;
+  font-family: var(--font-jelly-body), system-ui, sans-serif;
+  color: var(--ink);
+}
+.jelly-auth-display {
+  font-family: var(--font-jelly-display), system-ui, sans-serif;
+  font-weight: 400;
+  letter-spacing: .01em;
+}
+.jelly-auth-word {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-family: var(--font-jelly-display), system-ui, sans-serif;
+  font-size: clamp(90px, 26vw, 220px);
+  line-height: 1;
+  white-space: nowrap;
+  color: rgba(42, 21, 3, .14);
+  filter: blur(1.2px);
+  user-select: none;
+  pointer-events: none;
+}
+.jelly-auth-flood { position: fixed; border-radius: 50%; filter: blur(50px); pointer-events: none; }
+.jelly-auth-flood-a { top: -18%; left: -25%; width: 70vw; height: 70vw; background: rgba(255, 77, 141, .35); }
+.jelly-auth-flood-b { bottom: -22%; right: -25%; width: 75vw; height: 75vw; background: rgba(124, 92, 255, .30); }
+
+.jelly-auth-blob {
+  position: relative;
+  z-index: 20;
+  width: 92px;
+  height: 84px;
+  margin-bottom: -34px;
+  border-radius: 52% 48% 46% 54% / 58% 56% 44% 42%;
+  background: radial-gradient(circle at 32% 26%, rgba(255,255,255,.85), rgba(255,255,255,0) 42%),
+    linear-gradient(160deg, #ff9e2c, #ff7a00 70%);
+  box-shadow: inset 0 -8px 14px rgba(122, 52, 0, .35), 0 18px 34px -14px rgba(59, 29, 8, .5);
+  animation: jelly-auth-breathe 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes jelly-auth-breathe {
+  0%, 100% { transform: scale(1, 1); border-radius: 52% 48% 46% 54% / 58% 56% 44% 42%; }
+  50% { transform: scale(1.06, .94); border-radius: 48% 52% 54% 46% / 52% 58% 42% 48%; }
+}
+.jelly-auth-eye {
+  position: absolute;
+  top: 38%;
+  width: 9px;
+  height: 13px;
+  border-radius: 999px;
+  background: #2a1503;
+}
+.jelly-auth-eye-l { left: 32%; }
+.jelly-auth-eye-r { right: 32%; }
+.jelly-auth-smile {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: 26px;
+  height: 14px;
+  transform: translateX(-50%);
+  border-bottom: 4px solid #2a1503;
+  border-radius: 0 0 999px 999px;
+}
+
+.jelly-auth-card {
+  position: relative;
+  z-index: 10;
+  border: 1px solid rgba(255, 255, 255, .8);
+  background: rgba(255, 255, 255, .82);
+  backdrop-filter: blur(16px);
+  border-radius: 2.5rem;
+  padding: 3.25rem 1.75rem 2rem;
+  box-shadow: inset 0 2px 4px rgba(255,255,255,.9), inset 0 -4px 8px rgba(59,29,8,.08),
+    0 30px 60px -24px rgba(59, 29, 8, .45);
+}
+@media (min-width: 640px) { .jelly-auth-card { padding: 3.5rem 2.5rem 2.25rem; } }
+
+.jelly-auth-title {
+  font-family: var(--font-jelly-display), system-ui, sans-serif;
+  font-size: clamp(30px, 8vw, 38px);
+  line-height: 1.05;
+  text-align: center;
+}
+.jelly-auth-sub { margin-top: .5rem; text-align: center; font-weight: 600; opacity: .8; }
+.jelly-auth-label { display: block; margin-bottom: .45rem; font-size: .9rem; font-weight: 800; }
+.jelly-auth-input {
+  width: 100%;
+  border: 2px solid rgba(59, 29, 8, .16);
+  border-radius: 999px;
+  background: #fff;
+  padding: .85rem 1.25rem;
+  font-size: 16px; /* prevents iOS focus zoom */
+  font-weight: 600;
+  color: var(--ink);
+  outline: none;
+  box-shadow: inset 0 2px 5px rgba(59, 29, 8, .08);
+  transition: border-color .25s ease, box-shadow .35s var(--spring), transform .35s var(--spring);
+}
+.jelly-auth-input::placeholder { color: rgba(59, 29, 8, .45); font-weight: 600; }
+.jelly-auth-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(255, 122, 0, .35), inset 0 2px 5px rgba(59, 29, 8, .06);
+  transform: scale(1.015, .99);
+}
+.jelly-auth-input-icon { padding-left: 2.9rem; }
+.jelly-auth-input-eye { padding-right: 3.1rem; }
+.jelly-auth-field-icon {
+  position: absolute; left: 1.1rem; top: 50%; transform: translateY(-50%);
+  width: 18px; height: 18px; color: rgba(59, 29, 8, .5); pointer-events: none;
+}
+.jelly-auth-eye-btn {
+  position: absolute; right: .65rem; top: 50%; transform: translateY(-50%);
+  display: flex; padding: .45rem; border-radius: 999px; color: rgba(59, 29, 8, .65);
+  transition: transform .35s var(--spring), color .2s ease;
+}
+.jelly-auth-eye-btn:hover { color: var(--ink); }
+.jelly-auth-eye-btn:active { transform: translateY(-50%) scale(1.15, .85); }
+
+.jelly-auth-submit {
+  display: flex; align-items: center; justify-content: center; gap: .5rem;
+  width: 100%; padding: 1rem 1.5rem;
+  font-family: var(--font-jelly-display), system-ui, sans-serif;
+  font-size: 1.05rem; letter-spacing: .02em;
+  color: #fff; background: var(--deep);
+  text-align: center; text-decoration: none;
+}
+.jelly-auth-submit:hover:not(:disabled) { background: var(--accent); color: var(--deep); }
+.jelly-auth-submit:disabled { opacity: .55; cursor: not-allowed; }
+
+.jelly-auth-error, .jelly-auth-info, .jelly-auth-success {
+  border-radius: 1.25rem; padding: .8rem 1rem; margin-bottom: 1rem;
+  font-size: .9rem; font-weight: 700; text-align: center;
+}
+.jelly-auth-error { background: #fef2f2; border: 1.5px solid #fecaca; color: #b91c1c; }
+.jelly-auth-info { background: rgba(255, 255, 255, .85); border: 1.5px solid rgba(255, 122, 0, .45); color: var(--ink); }
+.jelly-auth-success { background: #f0fdf4; border: 1.5px solid #bbf7d0; color: #166534; }
+
+.jelly-auth-link { color: #a63e00; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+.jelly-auth-link:hover { color: var(--deep); }
+.jelly-auth-alt { margin-top: 1.5rem; text-align: center; font-size: .92rem; font-weight: 600; opacity: .85; }
+.jelly-auth :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 999px; }
+.jelly-auth .animate-spin { animation: jelly-auth-spin 1s linear infinite; }
+@keyframes jelly-auth-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .jelly-auth *, .jelly-auth *::before, .jelly-auth *::after {
+    transition-duration: .01ms !important; animation-duration: .01ms !important;
+  }
+  .jelly-auth-blob { animation: none; }
 }
