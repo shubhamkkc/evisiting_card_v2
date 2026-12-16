@@ -364,7 +364,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
     const heroShape = () => s.letterShape ?? ROLES[s.role];
     const stops: Stop[] = [
       { id: "jelly-stage-hero", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.28, rot: 0, shape: heroShape, word: () => heroShape().word, wordY: 0.55, wordSize: 0.27, wordOp: 1, side: 0, split: 0 },
-      { id: "jelly-stage-carousel", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.27, rot: 0, shape: () => ROLES[s.role], word: () => ROLES[s.role].word, wordY: 0.55, wordSize: 0.23, wordOp: 1, side: 1, split: 0 },
+      { id: "jelly-stage-carousel", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.27, rot: 0, shape: () => ROLES[s.role], word: () => ROLES[s.role].word, wordY: 0.55, wordSize: 0.23, wordOp: 0.85, side: 1, split: 0 },
       { id: "jelly-stage-day-intro", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.24, rot: -0.06, shape: () => ROLES[0], word: () => "ONE DAY", wordY: 0.55, wordSize: 0.20, wordOp: 1, side: 0, split: 0 },
       ...DAY.map((d, i): Stop => ({
         id: `jelly-day-${i}`, anchorOff: 0.55, x: 0.5, y: 0.90, rVw: 0.34, rot: i % 2 ? 0.1 : -0.1,
@@ -376,13 +376,19 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       { id: "jelly-stage-demos", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.21, rot: 0.06, shape: () => ROLES[8], word: () => "LIVE", wordY: 0.55, wordSize: 0.20, wordOp: 1, side: 0, split: 0 },
       { id: "jelly-stage-steps", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.21, rot: -0.06, shape: () => ROLES[1], word: () => "STEPS", wordY: 0.55, wordSize: 0.20, wordOp: 1, side: 0, split: 0 },
       { id: "jelly-stage-features", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.21, rot: 0.06, shape: () => ROLES[6], word: () => "SMART", wordY: 0.55, wordSize: 0.20, wordOp: 1, side: 0, split: 0 },
-      { id: "jelly-stage-why", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.21, rot: -0.06, shape: () => ROLES[3], word: () => "WHY?", wordY: 0.55, wordSize: 0.20, wordOp: 1, side: 0, split: 0 },
+      { id: "jelly-stage-why", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.21, rot: -0.06, shape: () => ROLES[3], word: () => "WHY?", wordY: 0.55, wordSize: 0.20, wordOp: 0.8, side: 0, split: 0 },
       { id: "jelly-stage-approval", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.28, rot: 0,
         shape: () => (s.approvalShape ? SPECIAL[s.approvalShape] : ROLES[0]),
         word: () => (s.approvalShape ? SPECIAL[s.approvalShape].word : "BOSS"), wordY: 0.55, wordSize: 0.26, wordOp: 1, side: 0, split: 0 },
-      { id: "jelly-stage-pricing", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.30, rot: 0, shape: () => SPECIAL.coin, word: () => "₹499", wordY: 0.55, wordSize: 0.26, wordOp: 1, side: 0, split: 0 },
+      { id: "jelly-approval", anchorOff: 1.02, x: 0.87, y: 0.18, rVw: 0.12, rot: 0.08,
+        shape: () => (s.approvalShape ? SPECIAL[s.approvalShape] : ROLES[0]),
+        word: () => (s.approvalShape ? SPECIAL[s.approvalShape].word : "BOSS"), wordY: 0.18, wordSize: 0.15, wordOp: 0.22, side: 0, split: 0 },
+      { id: "jelly-stage-pricing", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.30, rot: 0, shape: () => SPECIAL.coin, word: () => "₹499", wordY: 0.55, wordSize: 0.26, wordOp: 0.85, side: 0, split: 0 },
+      { id: "jelly-pricing", anchorOff: 1.25, x: 0.87, y: 0.18, rVw: 0.12, rot: -0.08, shape: () => SPECIAL.coin, word: () => "₹499", wordY: 0.18, wordSize: 0.15, wordOp: 0.22, side: 0, split: 0 },
+      { id: "jelly-pricing", anchorOff: 2.35, x: 0.13, y: 0.18, rVw: 0.12, rot: 0.08, shape: () => SPECIAL.coin, word: () => "₹499", wordY: 0.18, wordSize: 0.15, wordOp: 0.22, side: 0, split: 0 },
       { id: "jelly-stage-faq", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.30, rot: -0.05, shape: () => SPECIAL.question, word: () => "Hmm", wordY: 0.55, wordSize: 0.27, wordOp: 1, side: 0, split: 0 },
-      { id: "jelly-faq", anchorOff: 1.15, x: 0.86, y: 0.34, rVw: 0.16, rot: 0.1, shape: () => SPECIAL.question, word: () => "Hmm", wordY: 0.34, wordSize: 0.22, wordOp: 1, side: 0, split: 0 },
+      { id: "jelly-faq", anchorOff: 1.15, x: 0.87, y: 0.18, rVw: 0.13, rot: 0.1, shape: () => SPECIAL.question, word: () => "Hmm", wordY: 0.18, wordSize: 0.16, wordOp: 0.3, side: 0, split: 0 },
+      { id: "jelly-faq", anchorOff: 2.3, x: 0.13, y: 0.18, rVw: 0.13, rot: -0.1, shape: () => SPECIAL.question, word: () => "Hmm", wordY: 0.18, wordSize: 0.16, wordOp: 0.3, side: 0, split: 0 },
       { id: "jelly-stage-footer", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.30, rot: 0, shape: () => ROLES[0], word: () => "GROWX", wordY: 0.55, wordSize: 0.27, wordOp: 1, side: 0, split: 0 },
     ];
 
@@ -958,7 +964,10 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
             { alpha: splitT, happy: splitT, blink: s.blink, featureScale: splitT, rot: (idx - 2.5) * 0.09 });
           ctx.save();
           ctx.font = `800 ${Math.max(12, s.r * 0.16)}px ${s.bodyFont}`;
-          ctx.textAlign = "center"; ctx.fillStyle = s.shape.ink; ctx.globalAlpha = splitT;
+          ctx.textAlign = "center"; ctx.globalAlpha = splitT;
+          ctx.strokeStyle = "rgba(255,255,255,0.75)"; ctx.lineWidth = 4; ctx.lineJoin = "round";
+          ctx.strokeText(label, mx, my + s.r * 0.72 * splitT);
+          ctx.fillStyle = s.shape.ink;
           ctx.fillText(label, mx, my + s.r * 0.72 * splitT);
           ctx.restore();
         });
@@ -1187,7 +1196,11 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
   const nextApproval = () => {
     S.current.approvalShape = "";
     setApprovalMsg("");
-    setApproval((a) => (a + 1) % APPROVALS.length);
+    setApproval((a) => {
+      let next = Math.floor(Math.random() * APPROVALS.length);
+      if (next === a) next = (a + 1) % APPROVALS.length;
+      return next;
+    });
     setShape(ROLES[0]);
   };
 
@@ -1198,7 +1211,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         <span className="size-2 rounded-full" style={{ background: "var(--accent)" }} /> {eyebrow}
       </p>
       <h2 className="jelly-display mb-4">{title}</h2>
-      {sub && <p className="mx-auto max-w-xl text-base leading-relaxed font-semibold opacity-80 sm:text-lg">{sub}</p>}
+      {sub && <p className="jelly-copy mx-auto max-w-xl text-base leading-relaxed font-semibold opacity-85 sm:text-lg">{sub}</p>}
     </div>
   );
 
@@ -1302,8 +1315,15 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
               <input id="jelly-type" value={typed} onChange={(e) => onType(e.target.value)}
                 placeholder={role.label} autoComplete="off" aria-label="Type your profession"
                 className="min-w-0 flex-1 bg-transparent text-base text-white outline-none placeholder:text-white/70" />
-              <button onClick={() => { setTyped(""); S.current.letterShape = null; S.current.manualUntil = Date.now() + 9000; advanceHero(); }}
-                className="jelly-pill shrink-0 bg-white px-5 py-2.5 shadow" style={{ color: "var(--deep)" }}>Swap</button>
+              <button onClick={() => {
+                  if (typed.trim()) { // apply the typed profession, keep the text
+                    S.current.manualUntil = Date.now() + 9000;
+                    S.current.happy = 1; S.current.squashV += 2.2; onType(typed); pop(700);
+                  } else { S.current.letterShape = null; S.current.manualUntil = Date.now() + 9000; advanceHero(); }
+                }}
+                className="jelly-pill shrink-0 bg-white px-5 py-2.5 shadow" style={{ color: "var(--deep)" }}>
+                {typed.trim() ? "Apply" : "Swap"}
+              </button>
             </div>
             <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
               <Link href="/signup" className={`${pill} px-8 py-4 text-base text-white`} style={{ background: "var(--accent)" }}>Create Free Card →</Link>
@@ -1318,7 +1338,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         </section>
 
         {/* 2 — PROFESSIONS CAROUSEL */}
-        <section id="jelly-carousel" className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden pt-24 pb-16"
+        <section id="jelly-carousel" className="relative flex flex-col items-center justify-center overflow-hidden pt-20 pb-10"
           onTouchStart={onCarouselTouchStart} onTouchEnd={onCarouselTouchEnd}>
           {sectionHead("Made for every profession", "Designed around your work", "Services, gallery, prices and booking — arranged for the way your customers buy.")}
           <div id="jelly-stage-carousel" className="relative h-[36svh] w-full" aria-hidden="true" />
@@ -1326,7 +1346,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
             <button onClick={() => moveCarousel(-1)} aria-label="Previous profession" className="jelly-pill bg-white/85 p-3 shadow"><ChevronLeft /></button>
             <div className="max-w-md">
               <h3 className="jelly-display text-3xl capitalize">{role.label}</h3>
-              <p className="mt-1 font-semibold opacity-80">{role.desc}</p>
+              <p className="jelly-copy mt-1 font-semibold opacity-85">{role.desc}</p>
             </div>
             <button onClick={() => moveCarousel(1)} aria-label="Next profession" className="jelly-pill bg-white/85 p-3 shadow"><ChevronRight /></button>
           </div>
@@ -1335,14 +1355,14 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         {/* 3 — BUSINESS DAY */}
         <div id="jelly-day-intro" className="relative flex flex-col items-center px-4 pt-24 text-center">
           {sectionHead("One day, one card", "Your business day, handled", "From the first enquiry to the last order, your card keeps working.")}
-          <div id="jelly-stage-day-intro" className="h-[28svh] w-full" aria-hidden="true" />
+          <div id="jelly-stage-day-intro" className="h-[24svh] w-full" aria-hidden="true" />
         </div>
         {DAY.map((d, i) => (
-          <section key={d.time} id={`jelly-day-${i}`} className="relative flex min-h-svh flex-col items-center overflow-hidden px-4 pt-20 text-center">
+          <section key={d.time} id={`jelly-day-${i}`} className="relative flex min-h-[92svh] flex-col items-center overflow-hidden px-4 pt-20 text-center">
             <div className="relative z-10 max-w-xl">
               <p className="jelly-display mx-auto mb-6 w-fit max-w-full rounded-full px-6 py-3 text-white shadow-2xl" style={{ background: "var(--deep)" }}>{d.prompt}</p>
               <h3 className="jelly-display mb-3 text-4xl md:text-5xl">{d.title}</h3>
-              <p className="text-lg font-semibold opacity-80">{d.body}</p>
+              <p className="jelly-copy text-lg font-semibold opacity-85">{d.body}</p>
             </div>
             <div className="jelly-display pointer-events-none absolute bottom-[8svh] left-1/2 z-0 -translate-x-1/2 text-[20svh] leading-none whitespace-nowrap blur-[2px] select-none" style={{ color: "var(--deep)", opacity: 0.16 }} aria-hidden="true">
               {d.time}
@@ -1351,11 +1371,11 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         ))}
 
         {/* 4 — SPLIT: ONE CARD, EVERY POWER */}
-        <section id="jelly-split" className="relative min-h-[188svh] px-4">
+        <section id="jelly-split" className="relative min-h-[176svh] px-4">
           <div className="flex flex-col items-center pt-24 text-center">
             {sectionHead("One card. Every power.", "Everything your card can do", "Call, WhatsApp, gallery, reviews, Maps and enquiries — in a single link.")}
           </div>
-          <div className="h-[96svh] w-full" aria-hidden="true" />
+          <div className="h-[84svh] w-full" aria-hidden="true" />
           <p className="jelly-card relative z-30 mx-auto max-w-xl rounded-[2.5rem] px-8 py-6 text-center text-lg font-semibold">
             Call, WhatsApp, gallery, Google Reviews, Maps and an enquiry form —
             everything inside a single link. Your customers never download an app.
@@ -1363,11 +1383,11 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         </section>
 
         {/* 5 — LIVE CARD PREVIEWS */}
-        <section id="jelly-demos" className="relative px-4 pt-24 pb-20">
+        <section id="jelly-demos" className="relative px-4 pt-20 pb-14">
           <div id="demos" className="scroll-mt-28">
             {sectionHead("Live examples", "Real cards. Real businesses.", "All three cards are live right now. Tap one to open it.")}
           </div>
-          <div id="jelly-stage-demos" className="h-[28svh] w-full" aria-hidden="true" />
+          <div id="jelly-stage-demos" className="h-[24svh] w-full" aria-hidden="true" />
           <div className="relative z-30 mx-auto mt-6 flex max-w-5xl flex-col items-center justify-center gap-12 md:flex-row md:items-end md:gap-8">
             {[
               { slug: "first-beat-studio", title: "First Beat Studio Preview", h: "h-[580px] max-w-[280px] md:w-[280px] md:translate-y-10 md:rotate-[5deg]" },
@@ -1385,9 +1405,9 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         </section>
 
         {/* 6 — STEPS */}
-        <section id="jelly-steps" className="relative px-4 pt-24 pb-20">
+        <section id="jelly-steps" className="relative px-4 pt-20 pb-14">
           {sectionHead("Link in Bio & Digital Profile", "One Single Link to Share Your Entire Business", "Turn your Instagram bio into a digital visiting card & storefront. Connect, share, and grow your audience — from one link.")}
-          <div id="jelly-stage-steps" className="h-[28svh] w-full" aria-hidden="true" />
+          <div id="jelly-stage-steps" className="h-[24svh] w-full" aria-hidden="true" />
           <div className="relative z-30 mx-auto mt-6 grid max-w-6xl gap-6 md:grid-cols-2 lg:grid-cols-4">
             {[
               { step: "01", title: "Create & Personalize Your Card", desc: "Pick a theme — 7+ on Paid, Theme 1 free. Add your logo and your card's colours come from it, plus your bio and contact, in minutes." },
@@ -1405,9 +1425,9 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         </section>
 
         {/* 7 — FEATURES */}
-        <section id="jelly-features" className="relative px-4 pt-24 pb-20">
+        <section id="jelly-features" className="relative px-4 pt-20 pb-14">
           {sectionHead("Features", "Everything you need to network smartly", "Your digital card is a mini-website that stores your entire professional identity.")}
-          <div id="jelly-stage-features" className="h-[28svh] w-full" aria-hidden="true" />
+          <div id="jelly-stage-features" className="h-[24svh] w-full" aria-hidden="true" />
           <div className="relative z-30 mx-auto mt-6 grid max-w-6xl gap-6 md:grid-cols-3">
             {[
               { icon: <Smartphone className="h-8 w-8 text-[#FF7A00]" />, title: "Mobile Optimized", desc: "Designed to look and feel exactly like a native app on any smartphone screen." },
@@ -1424,9 +1444,9 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         </section>
 
         {/* 8 — WHY GROWX */}
-        <section id="jelly-why" className="relative px-4 pt-24 pb-20">
+        <section id="jelly-why" className="relative px-4 pt-20 pb-14">
           {sectionHead("Why GrowX Digital Card", "Not another template. A card built around your business.", "Big card apps give you a form to fill. We give you a finished card — and four things they don't.")}
-          <div id="jelly-stage-why" className="h-[28svh] w-full" aria-hidden="true" />
+          <div id="jelly-stage-why" className="h-[24svh] w-full" aria-hidden="true" />
           <div className="relative z-30 mx-auto mt-6 grid max-w-6xl gap-6 md:grid-cols-2">
             {[
               { icon: <Palette className="h-8 w-8 text-[#FF7A00]" />, title: "Your logo sets the theme", desc: "Upload your logo and your card's colours are generated from it automatically. No template that looks like everyone else's — your card looks like your brand." },
@@ -1444,9 +1464,9 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         </section>
 
         {/* 9 — APPROVAL DEMO */}
-        <section id="jelly-approval" className="relative flex min-h-svh flex-col items-center px-4 pt-24 pb-16 text-center">
+        <section id="jelly-approval" className="relative flex flex-col items-center px-4 pt-20 pb-12 text-center">
           {sectionHead("You stay in control", "Nothing goes out without your approval", "Review each request and decide with one tap. Try it:")}
-          <div id="jelly-stage-approval" className="h-[32svh] w-full" aria-hidden="true" />
+          <div id="jelly-stage-approval" className="h-[28svh] w-full" aria-hidden="true" />
           <div className="jelly-card relative z-30 w-full max-w-md rounded-[2.5rem] p-8">
             <p className="text-lg font-extrabold">{APPROVALS[approval]}</p>
             {approvalMsg ? (
@@ -1464,11 +1484,11 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         </section>
 
         {/* 10 — PRICING */}
-        <section id="jelly-pricing" className="relative px-4 pt-24 pb-20">
+        <section id="jelly-pricing" className="relative px-4 pt-20 pb-14">
           <div id="pricing" className="scroll-mt-28">
             {sectionHead("Simple pricing", "One price. Everything included.", "Start free. Upgrade when your business is ready.")}
           </div>
-          <div id="jelly-stage-pricing" className="h-[32svh] w-full" aria-hidden="true" />
+          <div id="jelly-stage-pricing" className="h-[28svh] w-full" aria-hidden="true" />
           <div className="relative z-30 mx-auto grid max-w-4xl gap-8 md:grid-cols-2">
             <div className="jelly-card relative flex flex-col rounded-[3rem] p-9">
               <h3 className="jelly-display mb-2 text-3xl">Free</h3>
@@ -1503,9 +1523,9 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         </section>
 
         {/* 11 — FAQ */}
-        <section id="jelly-faq" className="relative px-4 pt-24 pb-20">
+        <section id="jelly-faq" className="relative px-4 pt-20 pb-14">
           {sectionHead("Questions, answered", "Questions? Good.")}
-          <div id="jelly-stage-faq" className="h-[32svh] w-full" aria-hidden="true" />
+          <div id="jelly-stage-faq" className="h-[28svh] w-full" aria-hidden="true" />
           <div className="relative z-30 mx-auto max-w-2xl space-y-4">
             {FAQS.map((f, i) => (
               <div key={f.q} className="jelly-card overflow-hidden rounded-[2rem]">
@@ -1527,7 +1547,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         </section>
 
         {/* 12 — FOOTER BOOKEND */}
-        <section id="jelly-footer" className="relative flex min-h-svh flex-col items-center justify-end px-4 pt-24 pb-12 text-center">
+        <section id="jelly-footer" className="relative flex min-h-[92svh] flex-col items-center justify-end px-4 pt-20 pb-12 text-center">
           <div className="relative z-10 max-w-3xl">
             <h2 className="jelly-display mb-4">
               Ready to grow?
