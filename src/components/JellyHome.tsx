@@ -65,7 +65,9 @@ const mixLch = (a: RGB, b: RGB, k: number): RGB => {
 };
 
 type Feature = "hardhat" | "lens" | "blades" | "tooth" | "ring" | "note" | "leaf" | "phone"
-  | "check" | "clock" | "coin" | "question" | "letter" | "none";
+  | "check" | "clock" | "coin" | "question" | "letter" | "none"
+  | "dumbbell" | "book" | "cloche" | "hanger" | "gem" | "house" | "cross"
+  | "bulb" | "lipstick" | "plane" | "lotus";
 
 type Shape = {
   id: string; label: string; word: string;
@@ -105,7 +107,43 @@ const ROLES: Shape[] = [
   { id: "card", label: "digital card", word: "CARD", body: rgb("#FF7A00"), bg: rgb("#FFB673"), ink: "#3B1D08", deep: "#2A1503", accent: "#FF7A00",
     profile: superellipse(0.78, 1.06, 4), feature: "phone", eyeY: -0.34,
     desc: "Your entire business in one link. ₹499 a year." },
+  { id: "gym", label: "gym & fitness", word: "GYM", body: rgb("#FF5A3C"), bg: rgb("#FFAB9C"), ink: "#4A1408", deep: "#330D04", accent: "#E63E21",
+    profile: (t) => 1 + bump(t, 0, 0.42, 0.30) + bump(t, Math.PI, 0.42, 0.30) - bump(t, -Math.PI / 2, 0.6, 0.08), feature: "dumbbell", eyeY: -0.20,
+    desc: "Membership plans, trainer profiles and a free-trial booking button." },
+  { id: "tuition", label: "tuition & coaching", word: "LEARN", body: rgb("#3E7BFA"), bg: rgb("#9DBFFF"), ink: "#0E2650", deep: "#081A38", accent: "#2B5FD9",
+    profile: superellipse(0.92, 0.98, 3.2), feature: "book", eyeY: -0.20,
+    desc: "Batches, subjects, results and fees — parents enquire on WhatsApp." },
+  { id: "restaurant", label: "restaurant & cafe", word: "TASTY", body: rgb("#E63E62"), bg: rgb("#F5A3B8"), ink: "#4A0E20", deep: "#330816", accent: "#D11F4B",
+    profile: (t) => 1 + bump(t, -Math.PI / 2, 0.75, 0.14) - bump(t, Math.PI / 2, 0.55, 0.20), feature: "cloche", eyeY: -0.18,
+    desc: "Menu, table booking and directions — hungry customers, one tap away." },
+  { id: "boutique", label: "boutique & fashion", word: "STYLE", body: rgb("#B04DFF"), bg: rgb("#D3A6FF"), ink: "#34104F", deep: "#220A36", accent: "#9333E8",
+    profile: (t) => 1 + 0.13 * Math.sin(2 * t - 0.5) ** 3 + bump(t, -Math.PI / 2, 0.3, 0.18), feature: "hanger", eyeY: -0.18,
+    desc: "New-collection photos, sizes and prices, with orders on WhatsApp." },
+  { id: "jewellery", label: "jewellery", word: "SHINE", body: rgb("#F2A007"), bg: rgb("#FAD573"), ink: "#4A3400", deep: "#332400", accent: "#C98200",
+    profile: (t) => 0.95 + 0.10 * Math.sin(8 * t) + bump(t, -Math.PI / 2, 0.3, 0.16), feature: "gem", eyeY: -0.18,
+    desc: "Designs, daily gold rate enquiries and store directions in one link." },
+  { id: "realestate", label: "real estate", word: "HOME", body: rgb("#0EA5A4"), bg: rgb("#7ED3D2"), ink: "#063B3B", deep: "#042828", accent: "#0B8584",
+    profile: superellipse(1.0, 0.92, 3.6), feature: "house", eyeY: -0.22,
+    desc: "Property photos, prices and site-visit booking from one link." },
+  { id: "doctor", label: "doctor & clinic", word: "CARE", body: rgb("#2FBF9B"), bg: rgb("#93E0CB"), ink: "#0B3D30", deep: "#062A21", accent: "#1E9E7C",
+    profile: (t) => 1 + 0.10 * Math.cos(t) - 0.12 * Math.max(0, Math.sin(t)) ** 2 + bump(t, -Math.PI / 2, 0.8, 0.06), feature: "cross", eyeY: -0.20,
+    desc: "Clinic timings, specialities and appointment booking on WhatsApp." },
+  { id: "electrician", label: "electrician", word: "POWER", body: rgb("#FFB800"), bg: rgb("#FFD873"), ink: "#4A3400", deep: "#332400", accent: "#E09E00",
+    profile: (t) => 1 + bump(t, -Math.PI / 2, 0.55, 0.20) - bump(t, Math.PI / 2, 0.4, 0.24), feature: "bulb", eyeY: -0.18,
+    desc: "Services, service area and a call button for urgent repairs." },
+  { id: "makeup", label: "makeup artist", word: "BEAUTY", body: rgb("#FF6FA5"), bg: rgb("#FFB3CD"), ink: "#4F1230", deep: "#360C21", accent: "#F04C8C",
+    profile: (t) => 1 + 0.15 * Math.sin(2 * t + 0.9) ** 3 + bump(t, -0.8, 0.35, 0.18), feature: "lipstick", eyeY: -0.18,
+    desc: "Bridal packages, before-after gallery and date booking in one link." },
+  { id: "travel", label: "travel & tours", word: "TRAVEL", body: rgb("#1E9BE0"), bg: rgb("#8FD2F5"), ink: "#08344A", deep: "#052433", accent: "#1483C4",
+    profile: (t) => 1 + bump(t, -0.5, 0.4, 0.34) + bump(t, Math.PI - 0.4, 0.45, 0.18) - bump(t, Math.PI / 2, 0.6, 0.10), feature: "plane", eyeY: -0.20,
+    desc: "Tour packages, photos and itinerary enquiries straight to WhatsApp." },
+  { id: "yoga", label: "yoga & wellness", word: "YOGA", body: rgb("#7FBF3F"), bg: rgb("#BCDD93"), ink: "#29400E", deep: "#1C2E09", accent: "#5FA32A",
+    profile: (t) => 1 + 0.08 * Math.sin(3 * t) - bump(t, Math.PI / 2, 0.7, 0.14), feature: "lotus", eyeY: -0.18,
+    desc: "Class timings, batches and a trial-class booking button." },
 ];
+
+/* Hero auto-cycle rotates a curated subset; the carousel browses all. */
+const HERO_CYCLE = ["camera", "salon", "gym", "tuition", "restaurant", "banquet", "dj", "mehndi"];
 
 const SPECIAL: Record<string, Shape> = {
   check: { id: "check", label: "done", word: "DONE!", body: rgb("#2FBF71"), bg: rgb("#8DDCB1"), ink: "#0B3D22", deep: "#062716", accent: "#1E9E57",
@@ -119,16 +157,27 @@ const SPECIAL: Record<string, Shape> = {
 };
 
 const KEYWORDS: Record<string, string> = {
-  photo: "camera", photographer: "camera", camera: "camera", studio: "camera",
-  website: "builder", builder: "builder", web: "builder", developer: "builder", seo: "builder", google: "builder",
-  salon: "salon", beauty: "salon", hair: "salon", makeup: "salon", spa: "salon",
-  dentist: "dental", dental: "dental", clinic: "dental", doctor: "dental", hospital: "dental",
-  banquet: "banquet", hall: "banquet", wedding: "banquet", marriage: "banquet", party: "banquet", restaurant: "banquet", cafe: "banquet", hotel: "banquet",
-  dj: "dj", music: "dj", sound: "dj", singer: "dj", band: "dj", gym: "dj", fitness: "dj", reel: "dj", video: "dj", creator: "dj",
-  mehndi: "mehndi", henna: "mehndi", artist: "mehndi",
-  card: "card", shop: "card", store: "card", business: "card", lawyer: "card", teacher: "card", tutor: "card", leads: "card", logo: "builder",
+  photo: "camera", photographer: "camera", camera: "camera", studio: "camera", videographer: "camera", weddingphotographer: "camera",
+  website: "builder", builder: "builder", web: "builder", developer: "builder", seo: "builder", google: "builder", logo: "builder", agency: "builder", marketing: "builder",
+  salon: "salon", beautyparlour: "salon", parlour: "salon", hair: "salon", spa: "salon", barber: "salon", nails: "salon",
+  dentist: "dental", dental: "dental", teeth: "dental", orthodontist: "dental",
+  banquet: "banquet", hall: "banquet", wedding: "banquet", marriage: "banquet", party: "banquet", lawn: "banquet", venue: "banquet", hotel: "banquet", resort: "banquet",
+  dj: "dj", music: "dj", sound: "dj", singer: "dj", band: "dj", decoration: "dj", event: "dj", anchor: "dj",
+  mehndi: "mehndi", henna: "mehndi", mehandi: "mehndi",
+  gym: "gym", fitness: "gym", trainer: "gym", workout: "gym", crossfit: "gym", zumba: "gym", bodybuilding: "gym",
+  tuition: "tuition", coaching: "tuition", teacher: "tuition", tutor: "tuition", classes: "tuition", school: "tuition", institute: "tuition", academy: "tuition", education: "tuition", study: "tuition",
+  restaurant: "restaurant", cafe: "restaurant", food: "restaurant", dhaba: "restaurant", bakery: "restaurant", cake: "restaurant", kitchen: "restaurant", catering: "restaurant", tiffin: "restaurant", cloudkitchen: "restaurant",
+  boutique: "boutique", fashion: "boutique", clothes: "boutique", clothing: "boutique", tailor: "boutique", saree: "boutique", dress: "boutique", garment: "boutique",
+  jewellery: "jewellery", jewelry: "jewellery", gold: "jewellery", jeweller: "jewellery", diamond: "jewellery",
+  realestate: "realestate", property: "realestate", flat: "realestate", plot: "realestate", broker: "realestate", construction: "realestate", architect: "realestate", interior: "realestate",
+  doctor: "doctor", clinic: "doctor", hospital: "doctor", physician: "doctor", ayurveda: "doctor", physio: "doctor", pharmacy: "doctor", medical: "doctor",
+  electrician: "electrician", electrical: "electrician", plumber: "electrician", repair: "electrician", acservice: "electrician", mechanic: "electrician", carpenter: "electrician", painter: "electrician",
+  makeup: "makeup", mua: "makeup", bridal: "makeup", beautician: "makeup", artist: "makeup",
+  travel: "travel", tour: "travel", tours: "travel", trip: "travel", taxi: "travel", cab: "travel", holiday: "travel",
+  yoga: "yoga", meditation: "yoga", wellness: "yoga", ayurvedic: "yoga",
+  card: "card", shop: "card", store: "card", business: "card", kirana: "card", grocery: "card", mobile: "card", electronics: "card", lawyer: "card", leads: "card", pet: "card", car: "card", bike: "card",
 };
-const SUGGESTIONS = ["photographer", "salon", "dentist", "banquet hall", "DJ", "mehndi artist", "restaurant", "clinic"];
+const SUGGESTIONS = ["photographer", "salon", "gym", "tuition", "restaurant", "banquet hall", "DJ", "mehndi artist", "doctor", "travel"];
 
 const DAY = [
   { time: "9 AM", word: "ENQUIRY", role: "camera", title: "The first enquiry of the day", body: "A customer opens your card from your Instagram bio, browses the gallery, and messages you on WhatsApp — no searching for your number.", prompt: "\u201cWhat is your price for a wedding shoot?\u201d" },
@@ -191,7 +240,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
     x: 0, y: 0, vx: 0, vy: 0, r: 120, vr: 0, rot: 0, vrot: 0,
     body: [...ROLES[0].body] as RGB, bg: [...ROLES[0].bg] as RGB,
     wordX: 0, wordY: 0, wordSize: 120, wordOp: 1, wordText: "GROWX", wordRot: 0,
-    squash: 0, squashV: 0, blink: 0, blinkT: 9, nextBlink: 2.4, happy: 0,
+    squash: 0, squashV: 0, blink: 0, blinkT: 9, nextBlink: 2.4, doubleBlink: false, happy: 0,
     morph: 1, morphDir: 1, wipe: null as null | { t: number; x: number; y: number; color: RGB },
     pointerX: 0.5, pointerY: 0.5,
     dragging: false, downX: 0, downY: 0, downAt: 0, moved: 0, dragDX: 0, dragDY: 0,
@@ -256,6 +305,14 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
     pop(480 + idx * 40);
   }, [setShape, pop, startWipe]);
 
+  /* Hero tap / Swap / auto-cycle rotate the curated subset only. */
+  const advanceHero = useCallback(() => {
+    const cur = ROLES[S.current.role]?.id;
+    const at = HERO_CYCLE.indexOf(cur);
+    const nextId = HERO_CYCLE[(at + 1) % HERO_CYCLE.length];
+    setRole(ROLES.findIndex((r) => r.id === nextId));
+  }, [setRole]);
+
   /* Opening sequence: blob alone → veil flood → headline → nav shell → nav → input */
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setPhase(5); return; }
@@ -271,10 +328,10 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
     if (paused || typed) return;
     const id = setInterval(() => {
       if (Date.now() < S.current.manualUntil) return;
-      if (window.scrollY < window.innerHeight * 0.55) setRole(S.current.role + 1);
+      if (window.scrollY < window.innerHeight * 0.55) advanceHero();
     }, 2500);
     return () => clearInterval(id);
-  }, [paused, typed, setRole]);
+  }, [paused, typed, advanceHero]);
 
   /* ==================== THE ENGINE ==================== */
   useEffect(() => {
@@ -290,6 +347,8 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
     const FEATURE_ID: Record<Feature, number> = {
       none: 0, hardhat: 1, lens: 2, blades: 3, tooth: 4, ring: 5, note: 6,
       leaf: 7, phone: 8, check: 9, clock: 10, coin: 11, question: 12, letter: 13,
+      dumbbell: 14, book: 15, cloche: 16, hanger: 17, gem: 18, house: 19, cross: 20,
+      bulb: 21, lipstick: 22, plane: 23, lotus: 24,
     };
     const s = S.current;
     s.reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -444,6 +503,104 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
           ctx.stroke();
           break;
         }
+        case "dumbbell":
+          ctx.strokeStyle = "rgba(36,18,7,0.88)"; ctx.lineWidth = R * 0.07;
+          ctx.beginPath(); ctx.moveTo(cx - R * 0.42, cy + R * 0.44); ctx.lineTo(cx + R * 0.42, cy + R * 0.44); ctx.stroke();
+          ctx.fillStyle = white;
+          [-1, 1].forEach((sd) => {
+            ctx.beginPath(); ctx.roundRect(cx + sd * R * 0.30 - R * 0.055, cy + R * 0.44 - R * 0.20, R * 0.11, R * 0.40, R * 0.05); ctx.fill();
+            ctx.beginPath(); ctx.roundRect(cx + sd * R * 0.43 - R * 0.045, cy + R * 0.44 - R * 0.14, R * 0.09, R * 0.28, R * 0.04); ctx.fill();
+          });
+          break;
+        case "book":
+          ctx.fillStyle = white;
+          ctx.beginPath(); ctx.roundRect(cx - R * 0.34, cy + R * 0.24, R * 0.68, R * 0.42, R * 0.06); ctx.fill();
+          ctx.strokeStyle = "rgba(36,18,7,0.55)"; ctx.lineWidth = Math.max(2, R * 0.03);
+          ctx.beginPath(); ctx.moveTo(cx, cy + R * 0.24); ctx.lineTo(cx, cy + R * 0.66); ctx.stroke();
+          [-0.22, -0.10, 0.10, 0.22].forEach((dx) => {
+            ctx.beginPath(); ctx.moveTo(cx + dx * R - R * 0.05, cy + R * 0.38); ctx.lineTo(cx + dx * R + R * 0.05, cy + R * 0.38); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(cx + dx * R - R * 0.05, cy + R * 0.50); ctx.lineTo(cx + dx * R + R * 0.05, cy + R * 0.50); ctx.stroke();
+          });
+          break;
+        case "cloche":
+          ctx.fillStyle = white;
+          ctx.beginPath(); ctx.arc(cx, cy + R * 0.58, R * 0.34, Math.PI, 0); ctx.closePath(); ctx.fill();
+          ctx.beginPath(); ctx.arc(cx, cy + R * 0.20, R * 0.06, 0, TAU); ctx.fill();
+          ctx.strokeStyle = white; ctx.lineWidth = R * 0.06;
+          ctx.beginPath(); ctx.moveTo(cx - R * 0.42, cy + R * 0.66); ctx.lineTo(cx + R * 0.42, cy + R * 0.66); ctx.stroke();
+          break;
+        case "hanger":
+          ctx.strokeStyle = white; ctx.lineWidth = R * 0.055;
+          ctx.beginPath(); ctx.arc(cx, cy + R * 0.22, R * 0.09, Math.PI * 0.9, Math.PI * 2.15); ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(cx, cy + R * 0.31); ctx.lineTo(cx - R * 0.38, cy + R * 0.62);
+          ctx.lineTo(cx + R * 0.38, cy + R * 0.62); ctx.closePath(); ctx.stroke();
+          break;
+        case "gem":
+          ctx.fillStyle = white;
+          ctx.beginPath();
+          ctx.moveTo(cx - R * 0.30, cy + R * 0.26); ctx.lineTo(cx + R * 0.30, cy + R * 0.26);
+          ctx.lineTo(cx, cy + R * 0.68); ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = "rgba(36,18,7,0.35)"; ctx.lineWidth = Math.max(2, R * 0.028);
+          ctx.beginPath();
+          ctx.moveTo(cx - R * 0.30, cy + R * 0.26); ctx.lineTo(cx - R * 0.12, cy + R * 0.26); ctx.lineTo(cx, cy + R * 0.68);
+          ctx.moveTo(cx + R * 0.12, cy + R * 0.26); ctx.lineTo(cx, cy + R * 0.68);
+          ctx.moveTo(cx - R * 0.12, cy + R * 0.26); ctx.lineTo(cx + R * 0.12, cy + R * 0.26); ctx.stroke();
+          break;
+        case "house":
+          ctx.fillStyle = white;
+          ctx.beginPath(); ctx.roundRect(cx - R * 0.24, cy + R * 0.40, R * 0.48, R * 0.32, R * 0.04); ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(cx - R * 0.34, cy + R * 0.42); ctx.lineTo(cx, cy + R * 0.14); ctx.lineTo(cx + R * 0.34, cy + R * 0.42);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = css(shape.body);
+          ctx.beginPath(); ctx.roundRect(cx - R * 0.08, cy + R * 0.52, R * 0.16, R * 0.20, R * 0.07); ctx.fill();
+          break;
+        case "cross":
+          ctx.fillStyle = white;
+          ctx.beginPath(); ctx.roundRect(cx - R * 0.11, cy + R * 0.20, R * 0.22, R * 0.50, R * 0.08); ctx.fill();
+          ctx.beginPath(); ctx.roundRect(cx - R * 0.25, cy + R * 0.34, R * 0.50, R * 0.22, R * 0.08); ctx.fill();
+          break;
+        case "bulb":
+          ctx.fillStyle = "#FFF3C4";
+          ctx.beginPath(); ctx.arc(cx, cy + R * 0.40, R * 0.24, 0, TAU); ctx.fill();
+          ctx.fillStyle = "rgba(36,18,7,0.75)";
+          ctx.beginPath(); ctx.roundRect(cx - R * 0.10, cy + R * 0.62, R * 0.20, R * 0.12, R * 0.04); ctx.fill();
+          ctx.strokeStyle = "#FFF3C4"; ctx.lineWidth = R * 0.045;
+          [-0.7, -0.35, 0, 0.35, 0.7].forEach((a) => {
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.sin(a) * R * 0.34, cy + R * 0.40 - Math.cos(a) * R * 0.34);
+            ctx.lineTo(cx + Math.sin(a) * R * 0.44, cy + R * 0.40 - Math.cos(a) * R * 0.44);
+            ctx.stroke();
+          });
+          break;
+        case "lipstick":
+          ctx.fillStyle = "rgba(36,18,7,0.9)";
+          ctx.beginPath(); ctx.roundRect(cx - R * 0.13, cy + R * 0.42, R * 0.26, R * 0.32, R * 0.05); ctx.fill();
+          ctx.fillStyle = "#FF3D71";
+          ctx.beginPath();
+          ctx.moveTo(cx - R * 0.10, cy + R * 0.44); ctx.lineTo(cx - R * 0.10, cy + R * 0.24);
+          ctx.quadraticCurveTo(cx + R * 0.10, cy + R * 0.12, cx + R * 0.10, cy + R * 0.30);
+          ctx.lineTo(cx + R * 0.10, cy + R * 0.44); ctx.closePath(); ctx.fill();
+          break;
+        case "plane":
+          ctx.fillStyle = white;
+          ctx.save(); ctx.translate(cx, cy + R * 0.44); ctx.rotate(-0.35);
+          ctx.beginPath(); ctx.ellipse(0, 0, R * 0.38, R * 0.11, 0, 0, TAU); ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(-R * 0.02, 0); ctx.lineTo(-R * 0.20, R * 0.26); ctx.lineTo(R * 0.10, R * 0.04); ctx.closePath(); ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(-R * 0.34, 0); ctx.lineTo(-R * 0.46, -R * 0.20); ctx.lineTo(-R * 0.22, -R * 0.04); ctx.closePath(); ctx.fill();
+          ctx.restore();
+          break;
+        case "lotus":
+          ctx.fillStyle = "rgba(255,255,255,0.92)";
+          [-0.55, 0, 0.55].forEach((a) => {
+            ctx.save(); ctx.translate(cx, cy + R * 0.62); ctx.rotate(a);
+            ctx.beginPath(); ctx.ellipse(0, -R * 0.20, R * 0.13, R * 0.24, 0, 0, TAU); ctx.fill();
+            ctx.restore();
+          });
+          break;
         case "coin": case "question": case "letter":
           ctx.font = `800 ${R * 1.9}px ${shape.feature === "coin" ? s.bodyFont : s.displayFont}`;
           ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -468,6 +625,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       /* Volume-preserving squash: sy from squash+morph stretch, sx = 1/sqrt(sy). */
       let sy = (1 - sq) * (1 + env * 0.25) * breathe;
       let sx = breathe / Math.sqrt(Math.max(0.35, sy / breathe));
+      sx *= 1.08; sy *= 0.93; // chubby mochi resting proportions
       const stretch = opts.stretch ?? 0;
       ctx.save();
       ctx.globalAlpha = opts.alpha ?? 1;
@@ -489,7 +647,9 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
           const th = ((i % N) / N) * TAU;
           const wob = s.reduced ? 0 : Math.sin(3 * th + t * 1.9) * 0.012 + Math.sin(5 * th - t * 1.5) * 0.009;
           const r = R * scale * (radii[i % N] + wob);
-          const px = Math.cos(th) * r * sx, py = Math.sin(th) * r * sy;
+          const px = Math.cos(th) * r * sx;
+          let py = Math.sin(th) * r * sy;
+          if (py > R * 0.82 * sy) py = R * 0.82 * sy + (py - R * 0.82 * sy) * 0.55; // soft seat
           if (i === 0) path.moveTo(px, py); else path.lineTo(px, py);
         }
         path.closePath();
@@ -564,28 +724,69 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
 
       drawFeature(0, 0, R, shape, opts.featureScale ?? 1);
 
-      /* Eyes — glossy black ovals, square window highlight. */
+      /* Cute face — big glossy eyes low-centre, blush, tiny mouth. */
       const glyphy = ["check", "clock", "coin", "question", "letter"].includes(shape.feature);
-      const eyeY = shape.eyeY * R;
+      const eyeY = (shape.eyeY + (glyphy ? 0 : 0.08)) * R;
+      if (!glyphy) {
+        const blushA = 0.30 + (opts.happy ?? 0) * 0.35;
+        [-1, 1].forEach((side) => {
+          const bx = side * R * 0.47, by = eyeY + R * 0.30;
+          const bg = ctx.createRadialGradient(bx, by, 0, bx, by, R * 0.17);
+          bg.addColorStop(0, `rgba(255,110,140,${blushA})`);
+          bg.addColorStop(1, "rgba(255,110,140,0)");
+          ctx.save(); ctx.translate(bx, by); ctx.scale(1, 0.62); ctx.translate(-bx, -by);
+          ctx.beginPath(); ctx.arc(bx, by, R * 0.17, 0, TAU); ctx.fillStyle = bg; ctx.fill();
+          ctx.restore();
+        });
+      }
       const lookX = (s.pointerX - 0.5) * R * 0.14, lookY = (s.pointerY - 0.5) * R * 0.08;
       const open = Math.max(0.1, (1 - (opts.blink ?? 0) * 0.9) * (1 - (opts.eyeSqueeze ?? 0) * 0.9));
       ctx.strokeStyle = "#241207"; ctx.fillStyle = "#241207";
       ctx.lineWidth = Math.max(3, R * 0.045); ctx.lineCap = "round";
       [-1, 1].forEach((side) => {
-        const ex = side * R * 0.3 + lookX, ey = eyeY + lookY;
+        const ex = side * R * 0.26 + lookX, ey = eyeY + lookY;
         if ((opts.happy ?? 0) > 0.4) {
-          ctx.beginPath(); ctx.arc(ex, ey + R * 0.06, R * 0.13, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+          ctx.beginPath(); ctx.arc(ex, ey + R * 0.07, R * 0.15, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
         } else if (open < 0.32) { // squint slit
-          ctx.beginPath(); ctx.moveTo(ex - R * 0.09, ey); ctx.lineTo(ex + R * 0.09, ey); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(ex - R * 0.11, ey); ctx.lineTo(ex + R * 0.11, ey); ctx.stroke();
         } else {
-          ctx.beginPath(); ctx.ellipse(ex, ey, R * 0.085, R * 0.145 * open, 0, 0, TAU); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(ex, ey, R * 0.105, R * 0.17 * open, 0, 0, TAU); ctx.fill();
           ctx.fillStyle = "rgba(255,255,255,0.95)";
-          ctx.fillRect(ex - R * 0.035, ey - R * 0.09 * open, R * 0.05, R * 0.05); // window highlight
+          ctx.fillRect(ex - R * 0.045, ey - R * 0.11 * open, R * 0.065, R * 0.065); // window highlight
+          ctx.beginPath(); ctx.arc(ex + R * 0.04, ey + R * 0.06 * open, R * 0.022, 0, TAU); ctx.fill(); // sparkle
           ctx.fillStyle = "#241207";
         }
       });
-      if (!glyphy && shape.feature === "none") {
-        ctx.beginPath(); ctx.arc(lookX * 0.5, R * 0.12, R * 0.16, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+      if (!glyphy) {
+        const mx = lookX * 0.5, my = eyeY + R * 0.34;
+        if ((opts.happy ?? 0) > 0.65) { // open happy smile with tongue
+          ctx.beginPath(); ctx.arc(mx, my, R * 0.11, 0, Math.PI); ctx.closePath();
+          ctx.fillStyle = "#5B2410"; ctx.fill();
+          ctx.beginPath(); ctx.ellipse(mx, my + R * 0.07, R * 0.06, R * 0.04, 0, 0, TAU);
+          ctx.fillStyle = "#FF8FA8"; ctx.fill();
+        } else {
+          ctx.beginPath(); ctx.arc(mx, my - R * 0.05, R * 0.11, Math.PI * 0.18, Math.PI * 0.82); ctx.stroke();
+        }
+        if (shape.feature === "none") { // tiny sprout on top
+          ctx.strokeStyle = "#2E7D32"; ctx.lineWidth = Math.max(2.5, R * 0.035);
+          ctx.beginPath(); ctx.moveTo(0, -R * 0.90); ctx.quadraticCurveTo(R * 0.03, -R * 1.02, R * 0.02, -R * 1.10); ctx.stroke();
+          ctx.fillStyle = "#43A047";
+          [-1, 1].forEach((sd) => {
+            ctx.save(); ctx.translate(sd * R * 0.10, -R * 1.12); ctx.rotate(sd * 0.7);
+            ctx.beginPath(); ctx.ellipse(0, 0, R * 0.11, R * 0.055, 0, 0, TAU); ctx.fill();
+            ctx.restore();
+          });
+        }
+        if ((opts.happy ?? 0) > 0.35 && !s.reduced) { // sparkles when happy
+          ctx.fillStyle = `rgba(255,255,255,${Math.min(0.95, opts.happy ?? 0)})`;
+          [[-0.88, -0.55], [0.92, -0.35], [0.78, 0.58]].forEach(([fx, fy], i) => {
+            const px2 = fx * R, py2 = fy * R, sr = R * (0.07 + 0.03 * Math.sin(t * 6 + i * 2.1));
+            ctx.beginPath();
+            ctx.moveTo(px2, py2 - sr); ctx.quadraticCurveTo(px2, py2, px2 + sr, py2);
+            ctx.quadraticCurveTo(px2, py2, px2, py2 + sr); ctx.quadraticCurveTo(px2, py2, px2 - sr, py2);
+            ctx.quadraticCurveTo(px2, py2, px2, py2 - sr); ctx.fill();
+          });
+        }
       }
       ctx.restore();
     };
@@ -599,6 +800,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       const env = s.reduced ? 0 : (opts.morphEnv ?? 0);
       let sy = (1 - (opts.squash ?? 0)) * (1 + env * 0.25) * breathe;
       let sx = breathe / Math.sqrt(Math.max(0.35, sy / breathe));
+      sx *= 1.08; sy *= 0.93; // chubby mochi resting proportions
       const stretch = opts.stretch ?? 0;
       if (stretch > 0.01) { sx *= 1 + stretch; sy *= 1 / Math.sqrt(1 + stretch); }
       glEntities.push({
@@ -713,7 +915,11 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       /* --- idle life --- */
       s.happy = Math.max(0, s.happy - dt * 0.65);
       s.nextBlink -= dt;
-      if (s.nextBlink <= 0) { s.blinkT = 0; s.nextBlink = 2.5 + Math.random() * 2.0; }
+      if (s.nextBlink <= 0) {
+        s.blinkT = 0;
+        if (!s.doubleBlink && Math.random() < 0.28) { s.doubleBlink = true; s.nextBlink = 0.38; }
+        else { s.doubleBlink = false; s.nextBlink = 2.5 + Math.random() * 2.0; }
+      }
       s.blinkT += dt;
       s.blink = s.blinkT < 0.22 ? Math.sin(Math.PI * (s.blinkT / 0.22)) : 0; // ~100ms to 0.1 height
       const blinkFor = (phase: number) => {
@@ -721,7 +927,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         return cyc < 0.22 ? Math.sin(Math.PI * (cyc / 0.22)) : 0;
       };
       const bob = s.reduced ? 0 : Math.sin(s.t * (TAU / 3.5)) * Math.min(6, h * 0.008);
-      const cx = s.x, cy = s.y + bob;
+      const cx = s.x + (s.reduced ? 0 : Math.sin(s.t * 0.7) * s.r * 0.02), cy = s.y + bob; // gentle sway
       const pinch = Math.min(0.16, energy * 0.55); // morph pinch, volume preserved in drawBlob
 
       ctx.clearRect(0, 0, w, h);
@@ -897,7 +1103,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
     s.dragging = false;
     if (s.moved < 9 && performance.now() - s.downAt < 380) {
       s.happy = 1; s.squashV += 2.4;
-      if (window.scrollY < window.innerHeight * 0.55 && !typed) setRole(s.role + 1);
+      if (window.scrollY < window.innerHeight * 0.55 && !typed) advanceHero();
       else pop(560);
     } else {
       s.squashV += 2.8; pop(420);
@@ -909,7 +1115,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
     setTyped(v);
     S.current.manualUntil = Date.now() + 9000;
     const s = S.current;
-    const word = v.trim().toLowerCase();
+    const word = v.trim().toLowerCase().replace(/\s+/g, "");
     if (!word) { s.letterShape = null; setShape(ROLES[s.role]); return; }
     const hit = Object.keys(KEYWORDS).find((k) => word.startsWith(k) || k.startsWith(word) || word.includes(k));
     if (hit) {
@@ -1021,7 +1227,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         className="fixed top-0 left-0 z-[45] cursor-pointer touch-pan-y rounded-full bg-transparent select-none"
         onPointerDown={onPointerDown} onPointerMove={onPointerMove}
         onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); S.current.happy = 1; setRole(S.current.role + 1); } }}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); S.current.happy = 1; advanceHero(); } }}
       />
 
       {/* torn-piece hit areas: tap a clone to merge it back */}
@@ -1096,7 +1302,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
               <input id="jelly-type" value={typed} onChange={(e) => onType(e.target.value)}
                 placeholder={role.label} autoComplete="off" aria-label="Type your profession"
                 className="min-w-0 flex-1 bg-transparent text-base text-white outline-none placeholder:text-white/70" />
-              <button onClick={() => { setTyped(""); S.current.letterShape = null; S.current.manualUntil = Date.now() + 9000; setRole(S.current.role + 1); }}
+              <button onClick={() => { setTyped(""); S.current.letterShape = null; S.current.manualUntil = Date.now() + 9000; advanceHero(); }}
                 className="jelly-pill shrink-0 bg-white px-5 py-2.5 shadow" style={{ color: "var(--deep)" }}>Swap</button>
             </div>
             <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">

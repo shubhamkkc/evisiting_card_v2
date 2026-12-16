@@ -32,6 +32,8 @@ export default function JellyAuthShell({ children }: { children: React.ReactNode
         <div aria-hidden="true" className="jelly-auth-blob">
           <span className="jelly-auth-eye jelly-auth-eye-l" />
           <span className="jelly-auth-eye jelly-auth-eye-r" />
+          <span className="jelly-auth-blush jelly-auth-blush-l" />
+          <span className="jelly-auth-blush jelly-auth-blush-r" />
           <span className="jelly-auth-smile" />
         </div>
 

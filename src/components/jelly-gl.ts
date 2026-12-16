@@ -115,6 +115,7 @@ void main(){
     float theta = atan(qs.y, qs.x);
     float prof = profileAt(float(i), theta);
     float d = (len - R * prof) * min(par.x, par.y);
+    if (uFeat[i].x < 13.5) d = max(d, (q.y - R * 1.02) * 0.85); // soft mochi seat
 
     // satellite droplets as metaballs (main character)
     if (uColor[i].a > 0.5){
@@ -265,6 +266,107 @@ void main(){
       featCol = mix(featCol, white, handA);
       featA = max(featA, handA);
     }
+    else if (fid > 13.5 && fid < 14.5){ // dumbbell
+      float bar = sdSegment(fp, vec2(-R * 0.42, R * 0.44), vec2(R * 0.42, R * 0.44)) - R * 0.035;
+      float p1 = sdRoundBox(fp - vec2(-R * 0.30, R * 0.44), vec2(R * 0.055, R * 0.20), R * 0.05);
+      float p2 = sdRoundBox(fp - vec2(R * 0.30, R * 0.44), vec2(R * 0.055, R * 0.20), R * 0.05);
+      float p3 = sdRoundBox(fp - vec2(-R * 0.43, R * 0.44), vec2(R * 0.045, R * 0.14), R * 0.04);
+      float p4 = sdRoundBox(fp - vec2(R * 0.43, R * 0.44), vec2(R * 0.045, R * 0.14), R * 0.04);
+      float plates = min(min(p1, p2), min(p3, p4));
+      featA = smoothstep(1.5, -1.5, min(bar, plates));
+      featCol = mix(ink, white, smoothstep(1.5, -1.5, plates));
+    } else if (fid > 14.5 && fid < 15.5){ // book
+      float cover = sdRoundBox(fp - vec2(0.0, R * 0.45), vec2(R * 0.34, R * 0.21), R * 0.06);
+      featA = smoothstep(1.5, -1.5, cover);
+      featCol = white;
+      float spine = sdSegment(fp, vec2(0.0, R * 0.26), vec2(0.0, R * 0.64)) - R * 0.014;
+      float lines = min(
+        min(sdSegment(fp, vec2(-R * 0.27, R * 0.38), vec2(-R * 0.08, R * 0.38)),
+            sdSegment(fp, vec2(R * 0.08, R * 0.38), vec2(R * 0.27, R * 0.38))),
+        min(sdSegment(fp, vec2(-R * 0.27, R * 0.50), vec2(-R * 0.08, R * 0.50)),
+            sdSegment(fp, vec2(R * 0.08, R * 0.50), vec2(R * 0.27, R * 0.50)))) - R * 0.012;
+      featCol = mix(featCol, ink, smoothstep(1.2, -1.2, min(spine, lines)) * 0.55);
+    } else if (fid > 15.5 && fid < 16.5){ // cloche
+      float dome = max(sdCircle(fp - vec2(0.0, R * 0.58), R * 0.34), fp.y - R * 0.58);
+      float knob = sdCircle(fp - vec2(0.0, R * 0.20), R * 0.06);
+      float tray = sdSegment(fp, vec2(-R * 0.42, R * 0.66), vec2(R * 0.42, R * 0.66)) - R * 0.03;
+      featA = smoothstep(1.5, -1.5, min(min(dome, knob), tray));
+      featCol = white;
+    } else if (fid > 16.5 && fid < 17.5){ // hanger
+      float hook = abs(sdCircle(fp - vec2(0.0, R * 0.22), R * 0.09)) - R * 0.026;
+      hook = max(hook, -(fp.y - R * 0.30));
+      float tri = min(min(
+        sdSegment(fp, vec2(0.0, R * 0.31), vec2(-R * 0.38, R * 0.62)),
+        sdSegment(fp, vec2(-R * 0.38, R * 0.62), vec2(R * 0.38, R * 0.62))),
+        sdSegment(fp, vec2(R * 0.38, R * 0.62), vec2(0.0, R * 0.31))) - R * 0.026;
+      featA = smoothstep(1.5, -1.5, min(hook, tri));
+      featCol = white;
+    } else if (fid > 17.5 && fid < 18.5){ // gem
+      vec2 gp2 = fp - vec2(0.0, R * 0.26);
+      float gem = max(abs(gp2.x) * 1.35 + max(gp2.y, 0.0) * 0.72 - R * 0.40, -gp2.y - R * 0.02);
+      gem = max(gem, gp2.y - R * 0.42);
+      featA = smoothstep(1.5, -1.5, gem);
+      featCol = white;
+      float facet = min(sdSegment(fp, vec2(-R * 0.12, R * 0.26), vec2(0.0, R * 0.68)),
+                        sdSegment(fp, vec2(R * 0.12, R * 0.26), vec2(0.0, R * 0.68))) - R * 0.012;
+      featCol = mix(featCol, ink, smoothstep(1.2, -1.2, facet) * 0.35);
+    } else if (fid > 18.5 && fid < 19.5){ // house
+      float walls = sdRoundBox(fp - vec2(0.0, R * 0.56), vec2(R * 0.24, R * 0.16), R * 0.04);
+      vec2 rp = fp - vec2(0.0, R * 0.14);
+      float roof = max(abs(rp.x) * 0.82 + max(rp.y, 0.0) - R * 0.28, -rp.y - R * 0.02);
+      featA = smoothstep(1.5, -1.5, min(walls, roof));
+      featCol = white;
+      float door = sdRoundBox(fp - vec2(0.0, R * 0.62), vec2(R * 0.08, R * 0.10), R * 0.07);
+      featCol = mix(featCol, base, smoothstep(1.2, -1.2, door));
+    } else if (fid > 19.5 && fid < 20.5){ // cross
+      float v = sdRoundBox(fp - vec2(0.0, R * 0.45), vec2(R * 0.11, R * 0.25), R * 0.08);
+      float hz = sdRoundBox(fp - vec2(0.0, R * 0.45), vec2(R * 0.25, R * 0.11), R * 0.08);
+      featA = smoothstep(1.5, -1.5, min(v, hz));
+      featCol = white;
+    } else if (fid > 20.5 && fid < 21.5){ // bulb
+      float glass = sdCircle(fp - vec2(0.0, R * 0.40), R * 0.24);
+      float rays = 1e5;
+      for (int k = 0; k < 5; k++){
+        float a = -0.7 + float(k) * 0.35;
+        vec2 dir = vec2(sin(a), -cos(a));
+        rays = min(rays, sdSegment(fp, vec2(0.0, R * 0.40) + dir * R * 0.34, vec2(0.0, R * 0.40) + dir * R * 0.44));
+      }
+      rays -= R * 0.022;
+      featA = smoothstep(1.5, -1.5, min(glass, rays));
+      featCol = vec3(1.0, 0.95, 0.77);
+      float baseCap = sdRoundBox(fp - vec2(0.0, R * 0.68), vec2(R * 0.10, R * 0.06), R * 0.04);
+      featCol = mix(featCol, ink, smoothstep(1.2, -1.2, baseCap));
+      featA = max(featA, smoothstep(1.2, -1.2, baseCap));
+    } else if (fid > 21.5 && fid < 22.5){ // lipstick
+      float tube = sdRoundBox(fp - vec2(0.0, R * 0.58), vec2(R * 0.13, R * 0.16), R * 0.05);
+      vec2 lp = fp - vec2(0.0, R * 0.30);
+      float tip = max(sdRoundBox(lp, vec2(R * 0.10, R * 0.14), R * 0.05), (lp.y + lp.x * 0.9) + R * 0.10);
+      featA = smoothstep(1.5, -1.5, min(tube, tip));
+      featCol = mix(ink, vec3(1.0, 0.24, 0.44), smoothstep(1.2, -1.2, tip));
+    } else if (fid > 22.5 && fid < 23.5){ // plane
+      vec2 pp = rotm(0.35) * (fp - vec2(0.0, R * 0.44));
+      float fus = sdEllipse(pp, vec2(R * 0.38, R * 0.11));
+      float wing = sdSegment(pp, vec2(-R * 0.02, 0.0), vec2(-R * 0.20, R * 0.26)) - R * 0.07;
+      float tail = sdSegment(pp, vec2(-R * 0.34, 0.0), vec2(-R * 0.46, -R * 0.20)) - R * 0.055;
+      featA = smoothstep(1.5, -1.5, min(fus, min(wing, tail)));
+      featCol = white;
+    } else if (fid > 23.5 && fid < 24.5){ // lotus
+      float petals = 1e5;
+      for (int k = 0; k < 3; k++){
+        float a = -0.55 + float(k) * 0.55;
+        vec2 lp = rotm(-a) * (fp - vec2(0.0, R * 0.62));
+        petals = min(petals, sdEllipse(lp - vec2(0.0, -R * 0.20), vec2(R * 0.13, R * 0.24)));
+      }
+      featA = smoothstep(1.5, -1.5, petals);
+      featCol = vec3(1.0, 0.96, 0.98);
+    } else if (fid < 0.5){ // sprout on plain sphere
+      float stem = sdSegment(fp, vec2(0.0, -R * 0.88), vec2(R * 0.02, -R * 1.10)) - R * 0.02;
+      vec2 l1 = rotm(0.7) * (fp - vec2(-R * 0.10, -R * 1.12));
+      vec2 l2 = rotm(-0.7) * (fp - vec2(R * 0.12, -R * 1.12));
+      float leaves = min(sdEllipse(l1, vec2(R * 0.11, R * 0.055)), sdEllipse(l2, vec2(R * 0.11, R * 0.055)));
+      featA = smoothstep(1.5, -1.5, min(stem, leaves));
+      featCol = vec3(0.26, 0.63, 0.28);
+    }
     // glyph features (note/coin/question/letter): atlas cell
     float cell = uFeat[i].z;
     if (cell >= 0.0){
@@ -280,36 +382,70 @@ void main(){
     layer.rgb = mix(layer.rgb, featCol, featA * clamp(fs, 0.0, 1.0));
     layer.a = max(layer.a, featA * ent.w * clamp(fs, 0.0, 1.0));
 
-    // ---- eyes: glossy black ovals, square window highlight ----
+    // ---- cute face: big glossy eyes low-centre, blush, tiny mouth ----
     vec4 eye = uEye[i];
+    float eyeBase = eye.x + (fid < 13.5 ? 0.08 : 0.0);
+    if (fid < 13.5){
+      for (int sIdx = 0; sIdx < 2; sIdx++){
+        float side = sIdx == 0 ? -1.0 : 1.0;
+        float blush = smoothstep(R * 0.17, 0.0,
+          sdEllipse(q - vec2(side * R * 0.47, (eyeBase + 0.30) * R), vec2(R * 0.15, R * 0.09)));
+        layer.rgb = mix(layer.rgb, vec3(1.0, 0.43, 0.55), blush * (0.30 + eye.y * 0.35));
+      }
+    }
     float open = max(0.1, (1.0 - eye.z * 0.9) * (1.0 - eye.w * 0.9));
     for (int sIdx = 0; sIdx < 2; sIdx++){
       float side = sIdx == 0 ? -1.0 : 1.0;
-      vec2 ep = q - vec2(side * R * 0.30, eye.x * R);
+      vec2 ep = q - vec2(side * R * 0.26, eyeBase * R);
       float eyeD;
       if (eye.y > 0.4){ // happy arc
-        float arc = abs(sdCircle(ep - vec2(0.0, R * 0.06), R * 0.13)) - R * 0.023;
-        arc = max(arc, ep.y - R * 0.06);
+        float arc = abs(sdCircle(ep - vec2(0.0, R * 0.07), R * 0.15)) - R * 0.026;
+        arc = max(arc, ep.y - R * 0.07);
         eyeD = arc;
       } else {
-        eyeD = sdEllipse(ep, vec2(R * 0.085, R * 0.145 * open));
+        eyeD = sdEllipse(ep, vec2(R * 0.105, R * 0.17 * open));
       }
       float eyeA = smoothstep(1.3, -1.3, eyeD);
       layer.rgb = mix(layer.rgb, ink, eyeA);
       layer.a = max(layer.a, eyeA * ent.w);
       if (eye.y <= 0.4){
-        vec2 hp = ep - vec2(-R * 0.01, -R * 0.065 * open);
-        float hl = sdRoundBox(hp, vec2(R * 0.025, R * 0.025), R * 0.008);
+        vec2 hp = ep - vec2(-R * 0.012, -R * 0.078 * open);
+        float hl = sdRoundBox(hp, vec2(R * 0.033, R * 0.033), R * 0.010);
         layer.rgb = mix(layer.rgb, vec3(1.0), smoothstep(1.0, -1.0, hl) * 0.95);
+        float spark = sdCircle(ep - vec2(R * 0.04, R * 0.06 * open), R * 0.022);
+        layer.rgb = mix(layer.rgb, vec3(1.0), smoothstep(1.0, -1.0, spark) * 0.9);
       }
     }
-    // smile on plain sphere
-    if (fid < 0.5){
-      float smile = abs(sdCircle(q - vec2(0.0, R * 0.12), R * 0.16)) - R * 0.023;
-      smile = max(smile, -(q.y - R * 0.12));
-      float smileA = smoothstep(1.3, -1.3, smile);
-      layer.rgb = mix(layer.rgb, ink, smileA);
-      layer.a = max(layer.a, smileA * ent.w);
+    if (fid < 13.5){
+      vec2 mp = q - vec2(0.0, (eyeBase + 0.34) * R);
+      if (eye.y > 0.65){ // open happy smile with tongue
+        float mouth = max(sdCircle(mp, R * 0.11), -mp.y);
+        float mouthA = smoothstep(1.3, -1.3, mouth);
+        layer.rgb = mix(layer.rgb, vec3(0.36, 0.14, 0.06), mouthA);
+        layer.a = max(layer.a, mouthA * ent.w);
+        float tongue = sdEllipse(mp - vec2(0.0, R * 0.07), vec2(R * 0.06, R * 0.04));
+        layer.rgb = mix(layer.rgb, vec3(1.0, 0.56, 0.66), smoothstep(1.2, -1.2, tongue));
+      } else {
+        float smile = abs(sdCircle(mp - vec2(0.0, -R * 0.05), R * 0.11)) - R * 0.024;
+        smile = max(smile, -(mp.y + R * 0.05));
+        float smileA = smoothstep(1.3, -1.3, smile);
+        layer.rgb = mix(layer.rgb, ink, smileA);
+        layer.a = max(layer.a, smileA * ent.w);
+      }
+      if (eye.y > 0.35){ // sparkles when happy
+        for (int k = 0; k < 3; k++){
+          float fk = float(k);
+          vec2 sp = vec2(k == 0 ? -0.88 : (k == 1 ? 0.92 : 0.78),
+                         k == 0 ? -0.55 : (k == 1 ? -0.35 : 0.58)) * R;
+          float sr = R * (0.07 + 0.03 * sin(uTime * 6.0 + fk * 2.1 + seed));
+          vec2 spp = rotm(0.785) * (q - sp);
+          float star = min(sdRoundBox(spp, vec2(sr, sr * 0.22), sr * 0.2),
+                           sdRoundBox(spp, vec2(sr * 0.22, sr), sr * 0.2));
+          float starA = smoothstep(1.2, -1.2, star) * min(0.95, eye.y);
+          layer.rgb = mix(layer.rgb, vec3(1.0), starA);
+          layer.a = max(layer.a, starA * ent.w);
+        }
+      }
     }
 
     // composite over previous entities (painter order)
