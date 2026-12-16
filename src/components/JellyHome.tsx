@@ -26,14 +26,14 @@ const TAU = Math.PI * 2;
 const blob = (a: number, b: number, n: number) => (t: number) => 1 + a * Math.sin(n * t + b);
 
 const ROLES: Shape[] = [
-  { id: "sphere", label: "your business", word: "GROWX", body: "#FF7A00", bg: "#FFF1E6", ink: "#3B1D08", profile: blob(0.02, 0, 3), desc: "One jelly buddy for your whole business." },
-  { id: "camera", label: "photographer", word: "PHOTO", body: "#7C5CFF", bg: "#EFEBFF", ink: "#241254", profile: (t) => 1 + 0.16 * Math.cos(2 * t) ** 3 - 0.05 * Math.sin(t), accessory: "lens", desc: "Packages, gallery and booking on WhatsApp — one link in your bio." },
-  { id: "salon", label: "salon", word: "SALON", body: "#FF4D8D", bg: "#FFEAF3", ink: "#4A0E28", profile: (t) => 1 + 0.22 * Math.sin(2 * t + 0.6) ** 3, accessory: "blades", desc: "Services, prices and offers — customers book straight from your card." },
-  { id: "dental", label: "dentist", word: "SMILE", body: "#22B8CF", bg: "#E6F8FB", ink: "#083B44", profile: (t) => 1 + 0.18 * Math.cos(t) - 0.22 * Math.max(0, Math.sin(t)) ** 2, accessory: "tooth", desc: "Clinic timings, treatments and Google Reviews in one tap." },
-  { id: "banquet", label: "banquet hall", word: "SHADI", body: "#F5B301", bg: "#FFF6DE", ink: "#4A3400", profile: (t) => 0.92 + 0.1 * Math.sin(6 * t), accessory: "ring", desc: "Hall photos, capacity and enquiry form — shaadi season ready." },
-  { id: "dj", label: "DJ", word: "MUSIC", body: "#2FBF71", bg: "#E7F8EF", ink: "#0B3D22", profile: (t) => 1 + 0.14 * Math.sin(4 * t + 1), accessory: "note", desc: "Videos, packages and call button — gigs book themselves." },
-  { id: "mehndi", label: "mehndi artist", word: "MEHNDI", body: "#E4572E", bg: "#FDEEE7", ink: "#471806", profile: (t) => 1 + 0.2 * Math.sin(t + 0.4) ** 3, accessory: "leaf", desc: "Designs gallery and home-service booking on WhatsApp." },
-  { id: "card", label: "digital card", word: "CARD", body: "#FF7A00", bg: "#FFF1E6", ink: "#3B1D08", profile: (t) => 1 + 0.28 * Math.cos(2 * t) ** 5 - 0.12 * Math.abs(Math.sin(t)), accessory: "phone", desc: "Your whole business. One link. ₹499/year." },
+  { id: "sphere", label: "your business", word: "GROWX", body: "#FF7A00", bg: "#FFF1E6", ink: "#3B1D08", profile: blob(0.02, 0, 3), desc: "One character that becomes whatever your business needs." },
+  { id: "camera", label: "photographer", word: "PHOTO", body: "#7C5CFF", bg: "#EFEBFF", ink: "#241254", profile: (t) => 1 + 0.16 * Math.cos(2 * t) ** 3 - 0.05 * Math.sin(t), accessory: "lens", desc: "Packages, gallery and WhatsApp booking — one link in your bio." },
+  { id: "salon", label: "salon", word: "SALON", body: "#FF4D8D", bg: "#FFEAF3", ink: "#4A0E28", profile: (t) => 1 + 0.22 * Math.sin(2 * t + 0.6) ** 3, accessory: "blades", desc: "Services, prices and offers, with booking straight from your card." },
+  { id: "dental", label: "dentist", word: "SMILE", body: "#22B8CF", bg: "#E6F8FB", ink: "#083B44", profile: (t) => 1 + 0.18 * Math.cos(t) - 0.22 * Math.max(0, Math.sin(t)) ** 2, accessory: "tooth", desc: "Clinic hours, treatments and Google Reviews, one tap away." },
+  { id: "banquet", label: "banquet hall", word: "WEDDING", body: "#F5B301", bg: "#FFF6DE", ink: "#4A3400", profile: (t) => 0.92 + 0.1 * Math.sin(6 * t), accessory: "ring", desc: "Hall photos, capacity and an enquiry form, ready for wedding season." },
+  { id: "dj", label: "DJ", word: "MUSIC", body: "#2FBF71", bg: "#E7F8EF", ink: "#0B3D22", profile: (t) => 1 + 0.14 * Math.sin(4 * t + 1), accessory: "note", desc: "Performance videos, packages and a call button that books gigs." },
+  { id: "mehndi", label: "mehndi artist", word: "MEHNDI", body: "#E4572E", bg: "#FDEEE7", ink: "#471806", profile: (t) => 1 + 0.2 * Math.sin(t + 0.4) ** 3, accessory: "leaf", desc: "A design gallery with home-service booking on WhatsApp." },
+  { id: "card", label: "digital card", word: "CARD", body: "#FF7A00", bg: "#FFF1E6", ink: "#3B1D08", profile: (t) => 1 + 0.28 * Math.cos(2 * t) ** 5 - 0.12 * Math.abs(Math.sin(t)), accessory: "phone", desc: "Your entire business in one link. ₹499 a year." },
 ];
 
 const SPECIAL: Record<string, Shape> = {
@@ -56,27 +56,27 @@ const KEYWORDS: Record<string, string> = {
 const SUGGESTIONS = ["photographer", "salon", "dentist", "banquet hall", "DJ", "mehndi artist", "restaurant", "clinic"];
 
 const DAY = [
-  { time: "9 AM", word: "ENQUIRY", role: "camera", title: "Subah ki pehli enquiry", body: "Customer ne Instagram bio se tumhara card khola. Gallery dekhi, package pasand aaya — seedha WhatsApp par message.", prompt: "“Bhaiya, wedding shoot ka price?”" },
-  { time: "1 PM", word: "BOOKING", role: "banquet", title: "Dopahar ki booking", body: "Hall ki photos aur capacity card par hi hai. Enquiry form bhara, date lock — bina das phone call ke.", prompt: "“25 Nov ke liye hall available hai?”" },
-  { time: "6 PM", word: "REVIEW", role: "dental", title: "Shaam ka Google Review", body: "Kaam khatam, counter par QR scan — customer seedha tumhare Google Review page par. Ek aur 5-star.", prompt: "⭐⭐⭐⭐⭐ “Best service!”" },
-  { time: "10 PM", word: "ORDER", role: "dj", title: "Raat ka order", body: "Dukaan band, card jaag raha hai. Raat ko aaya WhatsApp order subah tumhare phone par ready milega.", prompt: "“Kal ke liye DJ book karna hai”" },
+  { time: "9 AM", word: "ENQUIRY", role: "camera", title: "The first enquiry of the day", body: "A customer opens your card from your Instagram bio, browses the gallery, and messages you on WhatsApp — no searching for your number.", prompt: "\u201cWhat is your price for a wedding shoot?\u201d" },
+  { time: "1 PM", word: "BOOKING", role: "banquet", title: "A booking, without the phone tag", body: "Photos, capacity and packages are already on your card. The enquiry form captures the date, so the booking is confirmed in one conversation.", prompt: "\u201cIs the hall available on 25 November?\u201d" },
+  { time: "6 PM", word: "REVIEW", role: "dental", title: "A five-star review at the counter", body: "The job is done. Your customer scans the QR code and lands directly on your Google Review page. One more five-star rating.", prompt: "\u2605\u2605\u2605\u2605\u2605 \u201cExcellent service.\u201d" },
+  { time: "10 PM", word: "ORDER", role: "dj", title: "Orders while you sleep", body: "Your shop is closed, but your card is not. Enquiries that arrive at night are waiting on your phone in the morning.", prompt: "\u201cI would like to book a DJ for tomorrow.\u201d" },
 ];
 
 const POWERS = ["Call", "WhatsApp", "Gallery", "Reviews", "Maps", "Enquiry"];
 
 const APPROVALS = [
-  "New lead aaya hai — use demo card ka link bhejun?",
-  "Ek customer ne price poochha — ₹499/year wala plan bhejun?",
-  "Google par naya review aaya — thank-you reply karun?",
-  "Shaadi season aa raha hai — banquet demo share karun?",
+  "A new lead just came in. Shall I send them your demo card?",
+  "A customer asked about pricing. Shall I share the \u20b9499/year plan?",
+  "You received a new Google review. Shall I post a thank-you reply?",
+  "Wedding season is approaching. Shall I share your banquet demo?",
 ];
 
 const FAQS = [
-  { q: "Digital Card hai kya, asal me?", a: "Ek link — card.growxdigitech.com/your-business — jisme tumhara number, WhatsApp, services, gallery, Google Review link, sab kuch hai. Instagram bio, WhatsApp ya QR code se share karo." },
-  { q: "Free aur Paid me kya farak hai?", a: "Free me Theme 1, 1 service, 2 gallery photo aur 2 social link milte hain. Paid ₹499/year me saare 7+ themes, 10 services, 30 photos, unlimited links, cover photo, Google Review widget aur enquiry form." },
-  { q: "Card banane me kitna time lagega?", a: "Free card khud minutes me bana sakte ho. Paid card hum tumhare liye ready karke dete hain — logo bhejo, colours logo se khud ban jayenge, WhatsApp button aur links hum set kar denge." },
-  { q: "Payment kaise karna hai?", a: "WhatsApp par baat karo, card ka preview dekho, pasand aaye tab ₹499/year pay karo. India ke bahar $9/year — wahi card, wahi features." },
-  { q: "Paper card ki jagah ye chalega?", a: "Paper card kho jata hai, ye link kabhi nahi khota. QR code counter par lagao ya printed card par chhapwao — scan karte hi poora business khul jata hai." },
+  { q: "What exactly is a GrowX Digital Card?", a: "A single link — card.growxdigitech.com/your-business — that holds your phone number, WhatsApp, services, photo gallery and Google Review link. Share it in your Instagram bio, on WhatsApp, or as a QR code at your counter." },
+  { q: "What is the difference between Free and Paid?", a: "Free includes Theme 1, one service, two gallery photos and two social links. Paid, at \u20b9499/year, unlocks all 7+ themes, up to 10 services, 30 gallery photos, unlimited links, a cover photo, the Google Review widget and a customer enquiry form." },
+  { q: "How long does it take to set up?", a: "A free card takes minutes to create yourself. With Paid, we build it for you: send us your logo, your card colours are generated from it, and we set up your WhatsApp button and links — ready within 24 hours." },
+  { q: "How do I pay?", a: "Message us on WhatsApp and review your card preview first. If you like it, pay \u20b9499 for the year. Outside India it is $9/year — the same card, the same features." },
+  { q: "Can it replace my paper business card?", a: "Paper cards get lost; a link never does. Place the QR code at your counter or print it on a physical card — one scan opens your entire business." },
 ];
 
 type Piece = { x: number; y: number; vx: number; vy: number; role: number; born: number; happy: number };
@@ -151,10 +151,10 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       hero: () => ({ x: 0.5, y: 0.54, r: 0.30, shape: ROLES[s.role], word: s.letter ? s.letter.toUpperCase() : ROLES[s.role].word }),
       carousel: () => ({ x: 0.5, y: 0.46, r: 0.27, shape: ROLES[s.carousel], word: ROLES[s.carousel].word }),
       powers: () => ({ x: 0.5, y: 0.42, r: 0.20, shape: ROLES[0], word: "POWERS" }),
-      demos: () => ({ x: 0.86, y: 0.30, r: 0.13, shape: ROLES[7], word: "LIVE" }),
-      steps: () => ({ x: 0.12, y: 0.34, r: 0.12, shape: ROLES[1], word: "STEPS" }),
-      features: () => ({ x: 0.88, y: 0.36, r: 0.12, shape: ROLES[5], word: "SMART" }),
-      why: () => ({ x: 0.12, y: 0.36, r: 0.12, shape: ROLES[2], word: "WHY?" }),
+      demos: () => ({ x: 0.90, y: 0.24, r: 0.10, shape: ROLES[7], word: "LIVE" }),
+      steps: () => ({ x: 0.08, y: 0.26, r: 0.10, shape: ROLES[1], word: "STEPS" }),
+      features: () => ({ x: 0.92, y: 0.26, r: 0.10, shape: ROLES[5], word: "SMART" }),
+      why: () => ({ x: 0.08, y: 0.26, r: 0.10, shape: ROLES[2], word: "WHY?" }),
       approval: () => s.approvalShape
         ? { x: 0.5, y: 0.66, r: 0.24, shape: SPECIAL[s.approvalShape], word: SPECIAL[s.approvalShape].word }
         : { x: 0.5, y: 0.66, r: 0.20, shape: ROLES[0], word: "BOSS" },
@@ -415,9 +415,9 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
 
       /* giant blurred word behind blob */
       ctx.save();
-      ctx.font = `${Math.min(w * 0.26, 210)}px "Bagel Fat One", system-ui, sans-serif`;
+      ctx.font = `${Math.min(w * 0.22, 190)}px "Bagel Fat One", system-ui, sans-serif`;
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.globalAlpha = 0.15 + s.morph * 0.09;
+      ctx.globalAlpha = 0.09 + s.morph * 0.06;
       ctx.fillStyle = s.shape.ink;
       ctx.filter = "blur(2px)";
       ctx.fillText(s.word, cx, cy - R * 0.1);
@@ -521,7 +521,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
     const s = S.current;
     s.approvalShape = yes ? "check" : "clock";
     s.happy = yes ? 1 : 0;
-    setApprovalMsg(yes ? "Done! Jelly ne bhej diya. 🎉" : "Theek hai, baad me phir poochhunga. ⏰");
+    setApprovalMsg(yes ? "Done — consider it sent." : "Understood. I will ask again later.");
     setShape(SPECIAL[s.approvalShape]);
   };
   const nextApproval = () => {
@@ -540,18 +540,18 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/70 px-4 py-1.5 text-xs font-bold uppercase tracking-[0.18em] shadow-inner" style={{ color: ink }}>
         <span className="size-2 rounded-full bg-[#FF7A00]" /> {eyebrow}
       </p>
-      <h2 className="jelly-display mb-4 text-4xl leading-[1.05] md:text-6xl" style={{ color: ink }}>{title}</h2>
-      {sub && <p className="text-lg font-medium opacity-70" style={{ color: ink }}>{sub}</p>}
+      <h2 className="jelly-display mb-4 text-4xl leading-[1.08] tracking-tight md:text-6xl" style={{ color: ink }}>{title}</h2>
+      {sub && <p className="mx-auto max-w-xl text-base leading-relaxed font-medium opacity-70 sm:text-lg" style={{ color: ink }}>{sub}</p>}
     </div>
   );
 
   return (
-    <div ref={rootRef} className="jelly-home relative overflow-x-clip transition-colors duration-[900ms]" style={{ backgroundColor: theme.bg }}>
+    <div ref={rootRef} className="jelly-home relative overflow-x-clip transition-colors duration-[900ms] [background-image:radial-gradient(120%_60%_at_50%_0%,rgba(255,255,255,0.55),transparent_60%)]" style={{ backgroundColor: theme.bg }}>
       {/* persistent jelly canvas */}
       <canvas ref={canvasRef} className="pointer-events-none fixed inset-0 z-[25]" aria-hidden="true" />
 
       {/* frosted pill nav */}
-      <nav className="fixed inset-x-3 top-3 z-50 mx-auto flex max-w-4xl items-center justify-between gap-3 rounded-full bg-white/60 py-2 pr-2 pl-5 shadow-lg backdrop-blur-xl transition-colors duration-700 sm:inset-x-6">
+      <nav className="fixed inset-x-3 top-3 z-50 mx-auto flex max-w-4xl items-center justify-between gap-3 rounded-full border border-white/70 bg-white/65 py-2 pr-2 pl-5 shadow-[0_18px_40px_-18px_rgba(59,29,8,0.45)] backdrop-blur-xl transition-colors duration-700 sm:inset-x-6">
         <div className="flex flex-col leading-none">
           <span className="jelly-display text-lg sm:text-xl" style={{ color: ink }}>
             Grow<span className="text-[#FF7A00]">X</span> Digital Card
@@ -571,20 +571,20 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
             <p className="jelly-rise mb-5 inline-flex items-center gap-2 rounded-full bg-white/70 px-4 py-1.5 text-xs font-bold uppercase tracking-[0.18em] shadow-inner" style={{ color: ink }}>
               <span className="size-2 rounded-full bg-[#FF7A00]" /> Digital Visiting Card · By GrowX Digitech
             </p>
-            <h1 className="jelly-rise jelly-display mb-4 text-5xl leading-[1.02] md:text-7xl" style={{ color: ink }}>
+            <h1 className="jelly-rise jelly-display mb-5 text-[2.9rem] leading-[1.04] tracking-tight sm:text-6xl md:text-7xl" style={{ color: ink }}>
               One link. Your business.
               <span className="block text-[#FF7A00]">Your whole world.</span>
             </h1>
-            <p className="jelly-rise mx-auto max-w-2xl text-lg font-medium opacity-70" style={{ color: ink }}>
-              Meet your card buddy — tap him, drag him, type your profession.
-              He turns into whatever your business needs.
+            <p className="jelly-rise mx-auto max-w-xl text-base leading-relaxed font-medium opacity-70 sm:text-lg" style={{ color: ink }}>
+              One character that becomes whatever your business needs.
+              Tap him, pull him, or type your profession below.
             </p>
           </div>
 
           <div
             className="relative z-10 h-[42svh] w-full max-w-3xl cursor-pointer touch-pan-y select-none"
             onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
-            role="img" aria-label={`Jelly character as ${role.label}. Tap to change, drag far to tear off a piece.`}
+            role="img" aria-label={`GrowX character as a ${role.label}. Tap to change profession, or pull to tear off a piece.`}
           >
             <button
               onClick={(e) => { e.stopPropagation(); setPaused((p) => !p); }}
@@ -592,10 +592,10 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
               className="jelly-pill absolute bottom-2 left-1 z-10 bg-white/80 px-4 py-2 text-sm font-bold shadow"
               style={{ color: ink }} aria-label={paused ? "Play auto-change" : "Pause auto-change"}
             >
-              {paused ? "▶ Play" : "⏸ Pause"}
+              {paused ? "Play" : "Pause"}
             </button>
             <p className="absolute right-1 bottom-3 hidden text-xs font-semibold opacity-50 sm:block" style={{ color: ink }}>
-              tap = next · drag far = tear a piece
+              Tap to change · Pull hard and a piece comes off
             </p>
             {pieces > 0 && (
               <div className="absolute top-1 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2">
@@ -631,8 +631,8 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         </section>
 
         {/* 2 — PROFESSIONS CAROUSEL */}
-        <section id="jelly-carousel" className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden py-24">
-          {sectionHead("Har business ke liye", "Jelly ban jata hai, jo tum ho", "Swipe karo ya side wale jelly ko tap karo.")}
+        <section id="jelly-carousel" className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden py-28 sm:py-32">
+          {sectionHead("Made for every profession", "He becomes who you are", "Swipe, or tap a character at the edge to bring it to the centre.")}
           <div className="relative z-10 mt-6 flex h-[46svh] w-full items-center justify-between">
             {[carousel - 1, carousel + 1].map((idx, side) => {
               const r = ROLES[((idx % ROLES.length) + ROLES.length) % ROLES.length];
@@ -643,8 +643,11 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
                   className={`relative h-40 w-40 shrink-0 rounded-[46%] shadow-2xl transition-transform duration-500 hover:scale-105 sm:h-56 sm:w-56 ${side === 0 ? "-translate-x-1/2" : "translate-x-1/2"}`}
                   style={{ background: `radial-gradient(circle at 35% 30%, #ffffff88, ${r.body} 55%, ${r.body})` }}
                 >
-                  <span className="absolute top-[38%] left-[30%] h-4 w-3 rounded-full bg-[#241207]" />
-                  <span className="absolute top-[38%] right-[30%] h-4 w-3 rounded-full bg-[#241207]" />
+                  <span className="absolute top-[16%] left-[18%] h-[16%] w-[38%] -rotate-[24deg] rounded-full bg-white/50 blur-[3px]" />
+                  <span className="absolute top-[40%] left-[31%] h-4 w-3 rounded-full bg-[#241207]" />
+                  <span className="absolute top-[40%] right-[31%] h-4 w-3 rounded-full bg-[#241207]" />
+                  <span className="absolute top-[52%] left-1/2 h-[12%] w-[26%] -translate-x-1/2 rounded-b-full border-b-4 border-[#241207]" />
+                  <span className="absolute -bottom-9 left-1/2 -translate-x-1/2 text-sm font-bold whitespace-nowrap capitalize opacity-60" style={{ color: ink }}>{r.label}</span>
                 </button>
               );
             })}
@@ -661,8 +664,8 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
 
         {/* 3 — BUSINESS DAY TIMELINE */}
         <div className="relative">
-          <div className="px-4 pt-24 pb-4">
-            {sectionHead("Ek din, ek card", "Tumhara business day, jelly ke saath", "Scroll karo — jelly har ghante badalta hai.")}
+          <div className="px-4 pt-28 pb-4 sm:pt-32">
+            {sectionHead("One day, one card", "Your business day, handled", "Keep scrolling — he changes with every hour of your day.")}
           </div>
           {DAY.map((d, i) => (
             <section key={d.time} id={`jelly-day-${i}`} className="relative flex min-h-svh flex-col items-center px-4 pt-20 text-center">
@@ -671,7 +674,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
                 <h3 className="jelly-display mb-3 text-4xl md:text-5xl" style={{ color: ink }}>{d.title}</h3>
                 <p className="text-lg font-medium opacity-70" style={{ color: ink }}>{d.body}</p>
               </div>
-              <div className="jelly-display pointer-events-none absolute bottom-[16svh] left-1/2 z-0 -translate-x-1/2 text-[26svh] leading-none whitespace-nowrap text-white/50 blur-[2px] select-none" aria-hidden="true">
+              <div className="jelly-display pointer-events-none absolute bottom-[13svh] left-1/2 z-0 -translate-x-1/2 text-[21svh] leading-none whitespace-nowrap text-white/40 blur-[2px] select-none" aria-hidden="true">
                 {d.time}
               </div>
             </section>
@@ -679,19 +682,19 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         </div>
 
         {/* 4 — ONE CARD, MANY POWERS (split) */}
-        <section id="jelly-powers" className="relative flex min-h-svh flex-col items-center px-4 py-24 text-center">
-          {sectionHead("One card, many powers", "Ek jelly, chhe superpower", "Scroll karte raho — jelly apni powers me bant jayega, phir jud jayega.")}
+        <section id="jelly-powers" className="relative flex min-h-svh flex-col items-center px-4 py-28 sm:py-32 text-center">
+          {sectionHead("One card. Every power.", "He splits into everything your card can do", "Keep scrolling — watch him divide, then melt back into one.")}
           <div className="h-[52svh] w-full" aria-hidden="true" />
           <p className="relative z-10 max-w-xl text-lg font-medium opacity-70" style={{ color: ink }}>
-            Call, WhatsApp, gallery, Google Reviews, Maps aur enquiry form —
-            sab ek hi link ke andar. Customer ko app download nahi karna padta.
+            Call, WhatsApp, gallery, Google Reviews, Maps and an enquiry form —
+            everything inside a single link. Your customers never download an app.
           </p>
         </section>
 
         {/* 5 — LIVE CARD PREVIEWS (blob behind cards) */}
-        <section id="jelly-demos" className="relative px-4 py-24">
+        <section id="jelly-demos" className="relative px-4 py-28 sm:py-32">
           <div id="demos" className="scroll-mt-24">
-            {sectionHead("Live Examples", "Asli card, asli business", "Ye teeno card abhi live hain — tap karke kholo.")}
+            {sectionHead("Live examples", "Real cards. Real businesses.", "All three cards are live right now. Tap one to open it.")}
           </div>
           <div className="relative z-30 mx-auto mt-14 flex max-w-5xl flex-col items-center justify-center gap-12 md:flex-row md:items-end md:gap-8">
             {[
@@ -713,7 +716,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         </section>
 
         {/* 6 — STEPS */}
-        <section id="jelly-steps" className="relative px-4 py-24">
+        <section id="jelly-steps" className="relative px-4 py-28 sm:py-32">
           {sectionHead("Link in Bio & Digital Profile", "One Single Link to Share Your Entire Business", "Turn your Instagram bio into a digital visiting card & storefront. Connect, share, and grow your audience — from one link.")}
           <div className="relative z-10 mx-auto mt-14 grid max-w-6xl gap-6 md:grid-cols-2 lg:grid-cols-4">
             {[
@@ -722,7 +725,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
               { step: "03", title: "Share Anywhere via Link & QR", desc: "Put your link in your Instagram bio, WhatsApp or email signature, or share it instantly with a QR code — on your shop counter or a printed card." },
               { step: "04", title: "Track & Convert Visitors", desc: "See card views and link clicks, and let customers call, WhatsApp or leave a Google Review straight from your card." },
             ].map((s) => (
-              <div key={s.step} className="rounded-[2.5rem] bg-white/70 p-8 shadow-xl backdrop-blur transition-transform duration-500 hover:-translate-y-2 hover:rotate-[-1deg]">
+              <div key={s.step} className="rounded-[2.5rem] border border-white/70 bg-white/75 p-8 shadow-[0_24px_50px_-24px_rgba(59,29,8,0.35)] backdrop-blur transition-transform duration-500 hover:-translate-y-2 hover:rotate-[-1deg]">
                 <div className="jelly-display mb-5 text-3xl text-[#FF7A00]">{s.step}</div>
                 <h3 className="jelly-display mb-3 text-xl" style={{ color: ink }}>{s.title}</h3>
                 <p className="text-[15px] leading-relaxed font-medium opacity-70" style={{ color: ink }}>{s.desc}</p>
@@ -732,7 +735,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         </section>
 
         {/* 7 — FEATURES */}
-        <section id="jelly-features" className="relative px-4 py-24">
+        <section id="jelly-features" className="relative px-4 py-28 sm:py-32">
           {sectionHead("Features", "Everything you need to network smartly", "Your digital card is a mini-website that stores your entire professional identity.")}
           <div className="relative z-10 mx-auto mt-14 grid max-w-6xl gap-6 md:grid-cols-3">
             {[
@@ -740,7 +743,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
               { icon: <QrCode className="h-8 w-8 text-[#7C5CFF]" />, title: "Custom QR Code", desc: "Instantly share your card physically with an auto-generated high-resolution QR." },
               { icon: <Share2 className="h-8 w-8 text-[#2FBF71]" />, title: "One-Click Share", desc: "Send your card directly to WhatsApp, SMS, Email, or let them save your vCard." },
             ].map((f) => (
-              <div key={f.title} className="rounded-[2.5rem] bg-white/70 p-8 shadow-xl backdrop-blur transition-transform duration-500 hover:-translate-y-2 hover:rotate-[1deg]">
+              <div key={f.title} className="rounded-[2.5rem] border border-white/70 bg-white/75 p-8 shadow-[0_24px_50px_-24px_rgba(59,29,8,0.35)] backdrop-blur transition-transform duration-500 hover:-translate-y-2 hover:rotate-[1deg]">
                 <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-white shadow-inner">{f.icon}</div>
                 <h3 className="jelly-display mb-3 text-xl" style={{ color: ink }}>{f.title}</h3>
                 <p className="text-[15px] leading-relaxed font-medium opacity-70" style={{ color: ink }}>{f.desc}</p>
@@ -750,7 +753,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         </section>
 
         {/* 8 — WHY GROWX */}
-        <section id="jelly-why" className="relative px-4 py-24">
+        <section id="jelly-why" className="relative px-4 py-28 sm:py-32">
           {sectionHead("Why GrowX Digital Card", "Not another template. A card built around your business.", "Big card apps give you a form to fill. We give you a finished card — and four things they don't.")}
           <div className="relative z-10 mx-auto mt-14 grid max-w-6xl gap-6 md:grid-cols-2">
             {[
@@ -759,7 +762,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
               { icon: <Star className="h-8 w-8 text-[#F5B301]" />, title: "Google Review machine", desc: "Your QR code takes customers straight to your Google Review page. Every scan is a chance at another 5-star review — more reviews, more calls, no extra app." },
               { icon: <BadgePercent className="h-8 w-8 text-[#FF4D8D]" />, title: "₹499/year. That's it.", desc: "Big apps charge $6–8 every single month. One GrowX card costs ₹499 a year in India — about $9 a year anywhere else — with everything included. No monthly bill, ever." },
             ].map((f) => (
-              <div key={f.title} className="rounded-[2.5rem] bg-white/70 p-8 shadow-xl backdrop-blur transition-transform duration-500 hover:-translate-y-2">
+              <div key={f.title} className="rounded-[2.5rem] border border-white/70 bg-white/75 p-8 shadow-[0_24px_50px_-24px_rgba(59,29,8,0.35)] backdrop-blur transition-transform duration-500 hover:-translate-y-2">
                 <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-white shadow-inner">{f.icon}</div>
                 <h3 className="jelly-display mb-3 text-xl" style={{ color: ink }}>{f.title}</h3>
                 <p className="text-[15px] leading-relaxed font-medium opacity-70" style={{ color: ink }}>{f.desc}</p>
@@ -769,14 +772,14 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         </section>
 
         {/* 9 — APPROVAL DEMO */}
-        <section id="jelly-approval" className="relative flex min-h-svh flex-col items-center px-4 py-24 text-center">
-          {sectionHead("You stay the boss", "Jelly kaam karega, faisla tumhara", "Har kaam se pehle jelly tumse poochhega. Try karke dekho:")}
+        <section id="jelly-approval" className="relative flex min-h-svh flex-col items-center px-4 py-28 sm:py-32 text-center">
+          {sectionHead("You stay in control", "He does the work. You make the call.", "Nothing goes out without your approval. Try it:")}
           <div className="relative z-30 mt-12 w-full max-w-md rounded-[2.5rem] bg-white/80 p-8 shadow-2xl backdrop-blur">
             <p className="text-lg font-bold" style={{ color: ink }}>{APPROVALS[approval]}</p>
             {approvalMsg ? (
               <>
                 <p className="mt-4 font-bold text-[#1E7A4C]">{approvalMsg}</p>
-                <button onClick={nextApproval} className={`${pill} mt-6 bg-[#2A1503] px-6 py-3 text-sm text-white`}>Aur kuch?</button>
+                <button onClick={nextApproval} className={`${pill} mt-6 bg-[#2A1503] px-6 py-3 text-sm text-white`}>What else?</button>
               </>
             ) : (
               <div className="mt-6 flex justify-center gap-3">
@@ -785,15 +788,15 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
               </div>
             )}
           </div>
-          <div className="h-[38svh] w-full" aria-hidden="true" />
+          <div className="h-[42svh] w-full" aria-hidden="true" />
         </section>
 
         {/* 10 — PRICING */}
-        <section id="jelly-pricing" className="relative px-4 py-24">
+        <section id="jelly-pricing" className="relative px-4 py-28 sm:py-32">
           <div id="pricing" className="scroll-mt-24">
-            {sectionHead("Pricing", "Simple, transparent pricing", "Upgrade your networking game forever.")}
+            {sectionHead("Simple pricing", "One price. Everything included.", "Start free. Upgrade when your business is ready.")}
           </div>
-          <div className="h-[30svh] w-full" aria-hidden="true" />
+          <div className="h-[27svh] w-full" aria-hidden="true" />
           <div className="relative z-30 mx-auto grid max-w-4xl gap-8 md:grid-cols-2">
             <div className="relative flex flex-col rounded-[3rem] bg-white/80 p-9 shadow-2xl backdrop-blur transition-transform duration-500 hover:-translate-y-2">
               <h3 className="jelly-display mb-2 text-3xl" style={{ color: ink }}>Free</h3>
@@ -828,12 +831,12 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         </section>
 
         {/* 11 — FAQ */}
-        <section id="jelly-faq" className="relative px-4 py-24">
-          {sectionHead("FAQ", "Sawaal? Jelly ke paas jawab hai")}
+        <section id="jelly-faq" className="relative px-4 py-28 sm:py-32">
+          {sectionHead("Questions, answered", "Questions? Good.")}
           <div className="h-[26svh] w-full" aria-hidden="true" />
           <div className="relative z-30 mx-auto max-w-2xl space-y-4">
             {FAQS.map((f, i) => (
-              <div key={f.q} className="overflow-hidden rounded-[2rem] bg-white/80 shadow-xl backdrop-blur">
+              <div key={f.q} className="overflow-hidden rounded-[2rem] border border-white/70 bg-white/85 shadow-[0_24px_50px_-24px_rgba(59,29,8,0.35)] backdrop-blur">
                 <button
                   onClick={() => setFaqOpen(faqOpen === i ? -1 : i)}
                   className="flex w-full items-center justify-between gap-4 px-7 py-5 text-left"
@@ -853,18 +856,18 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         </section>
 
         {/* 12 — FOOTER BOOKEND */}
-        <section id="jelly-footer" className="relative flex min-h-svh flex-col items-center justify-end px-4 pt-24 pb-10 text-center">
+        <section id="jelly-footer" className="relative flex min-h-svh flex-col items-center justify-end px-4 pt-28 pb-12 text-center">
           <div className="relative z-10 max-w-3xl">
             <h2 className="jelly-display mb-4 text-5xl leading-[1.02] md:text-7xl" style={{ color: ink }}>
-              Ready ho?
-              <span className="block text-[#FF7A00]">Jelly tumhara intezaar kar raha hai.</span>
+              Ready to grow?
+              <span className="block text-[#FF7A00]">Your card is waiting.</span>
             </h2>
           </div>
           <div className="h-[44svh] w-full" aria-hidden="true" />
           <div className="relative z-30 flex w-full max-w-xl flex-col justify-center gap-3 sm:flex-row">
             <Link href="/signup" className={`${pill} flex-1 bg-[#FF7A00] px-8 py-4 text-base text-white`}>Create Free Card →</Link>
             <Link href={whatsappUrl} target="_blank" rel="noreferrer" className={`${pill} flex-1 bg-[#2A1503] px-8 py-4 text-base text-white`}>
-              <span className="inline-flex items-center gap-2">WhatsApp <ArrowRight className="h-4 w-4" /></span>
+              <span className="inline-flex items-center gap-2">Chat on WhatsApp <ArrowRight className="h-4 w-4" /></span>
             </Link>
           </div>
           <footer className="relative z-10 mt-14">
