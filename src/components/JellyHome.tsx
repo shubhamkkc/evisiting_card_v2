@@ -15,6 +15,7 @@ import {
   MessageCircle, Star, BadgePercent, ChevronLeft, ChevronRight, Volume2, VolumeX, Pause, Play,
 } from "lucide-react";
 import AutoScrollingIframe from "@/components/AutoScrollingIframe";
+import { JellyGL, type GLEntity } from "@/components/jelly-gl";
 
 const TAU = Math.PI * 2;
 const N = 72; // radial profile vertices
@@ -27,6 +28,41 @@ const angDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a
 const bump = (t: number, at: number, width: number, amp: number) => amp * Math.exp(-(angDiff(t, at) ** 2) / (2 * width * width));
 const easeOutBack = (x: number, c = 1.9) => 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2);
 const smooth = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+
+/* OKLCH colour interpolation — perceptually even morph colour travel. */
+type LCH = [number, number, number];
+const rgbToLch = (c: RGB): LCH => {
+  const lin = c.map((v) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
+  const l = Math.cbrt(0.4122214708 * lin[0] + 0.5363325363 * lin[1] + 0.0514459929 * lin[2]);
+  const m = Math.cbrt(0.2119034982 * lin[0] + 0.6806995451 * lin[1] + 0.1073969566 * lin[2]);
+  const s = Math.cbrt(0.0883024619 * lin[0] + 0.2817188376 * lin[1] + 0.6299787005 * lin[2]);
+  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+  const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  return [L, Math.hypot(A, B), Math.atan2(B, A)];
+};
+const lchToRgb = ([L, C, H]: LCH): RGB => {
+  const A = C * Math.cos(H), B = C * Math.sin(H);
+  const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
+  const m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3;
+  const s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
+  const lin = [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ];
+  return lin.map((x) => {
+    const v = x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(Math.max(0, x), 1 / 2.4) - 0.055;
+    return Math.min(255, Math.max(0, v * 255));
+  }) as RGB;
+};
+const mixLch = (a: RGB, b: RGB, k: number): RGB => {
+  const A = rgbToLch(a), B = rgbToLch(b);
+  let dh = B[2] - A[2];
+  if (dh > Math.PI) dh -= TAU; if (dh < -Math.PI) dh += TAU;
+  return lchToRgb([A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k, A[2] + dh * k]);
+};
 
 type Feature = "hardhat" | "lens" | "blades" | "tooth" | "ring" | "note" | "leaf" | "phone"
   | "check" | "clock" | "coin" | "question" | "letter" | "none";
@@ -118,7 +154,7 @@ const FAQS = [
 
 type Piece = {
   id: number; shape: Shape; radii: Float32Array; vel: Float32Array;
-  x: number; y: number; vx: number; vy: number; happy: number; born: number;
+  x: number; y: number; vx: number; vy: number; happy: number; born: number; morph: number;
 };
 type Particle = { x: number; y: number; vx: number; vy: number; life: number; r: number; color: RGB };
 type Stop = {
@@ -130,7 +166,9 @@ type Stop = {
 export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const glCanvasRef = useRef<HTMLCanvasElement>(null);
   const wordRef = useRef<HTMLDivElement>(null);
+  const wipeRef = useRef<HTMLDivElement>(null);
   const hitRef = useRef<HTMLButtonElement>(null);
   const pieceHitRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -152,8 +190,9 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
     featureT: 0, featureV: 0,
     x: 0, y: 0, vx: 0, vy: 0, r: 120, vr: 0, rot: 0, vrot: 0,
     body: [...ROLES[0].body] as RGB, bg: [...ROLES[0].bg] as RGB,
-    wordX: 0, wordY: 0, wordSize: 120, wordOp: 1, wordText: "GROWX",
-    squash: 0, squashV: 0, blink: 0, nextBlink: 2.4, happy: 0,
+    wordX: 0, wordY: 0, wordSize: 120, wordOp: 1, wordText: "GROWX", wordRot: 0,
+    squash: 0, squashV: 0, blink: 0, blinkT: 9, nextBlink: 2.4, happy: 0,
+    morph: 1, morphDir: 1, wipe: null as null | { t: number; x: number; y: number; color: RGB },
     pointerX: 0.5, pointerY: 0.5,
     dragging: false, downX: 0, downY: 0, downAt: 0, moved: 0, dragDX: 0, dragDY: 0,
     pieces: [] as Piece[], merging: false, particles: [] as Particle[],
@@ -192,7 +231,8 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
     if (s.shapeKey === k) { s.shape = shape; return; }
     s.shape = shape; s.shapeKey = k;
     s.featureT = 0; s.featureV = 0;
-    s.squashV += 1.6;
+    s.morph = 0; s.morphDir = -s.morphDir; // stretched, rotated intermediate
+    s.squashV += 1.2;
     const root = rootRef.current;
     if (root) {
       root.style.setProperty("--ink", shape.ink);
@@ -201,12 +241,20 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
     }
   }, []);
 
+  /* Background disc wipe expanding from behind the character on a
+     profession change (hero / carousel / typing), ~0.7s ease-out. */
+  const startWipe = useCallback((color: RGB) => {
+    const s = S.current;
+    if (s.reduced || typeof window === "undefined") return;
+    s.wipe = { t: 0, x: s.x || window.innerWidth / 2, y: s.y || window.innerHeight / 2, color };
+  }, []);
+
   const setRole = useCallback((i: number) => {
     const idx = ((i % ROLES.length) + ROLES.length) % ROLES.length;
     S.current.role = idx; S.current.letterShape = null;
-    setRoleIdx(idx); setShape(ROLES[idx]);
+    setRoleIdx(idx); setShape(ROLES[idx]); startWipe(ROLES[idx].bg);
     pop(480 + idx * 40);
-  }, [setShape, pop]);
+  }, [setShape, pop, startWipe]);
 
   /* Opening sequence: blob alone → veil flood → headline → nav shell → nav → input */
   useEffect(() => {
@@ -234,6 +282,15 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
     if (!canvas || !root) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+    /* WebGL SDF renderer; Canvas2D engine below stays as automatic
+       fallback for old phones / no WebGL / context loss. */
+    let gl: JellyGL | null = null;
+    try { if (glCanvasRef.current) gl = new JellyGL(glCanvasRef.current); } catch { gl = null; }
+    const glEntities: GLEntity[] = [];
+    const FEATURE_ID: Record<Feature, number> = {
+      none: 0, hardhat: 1, lens: 2, blades: 3, tooth: 4, ring: 5, note: 6,
+      leaf: 7, phone: 8, check: 9, clock: 10, coin: 11, question: 12, letter: 13,
+    };
     const s = S.current;
     s.reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const cs = getComputedStyle(root);
@@ -273,12 +330,13 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
     let raf = 0, last = performance.now(), running = true;
     let anchorCache: number[] = [], anchorDocH = 0, anchorTick = 0;
     const resize = () => {
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1); // soft edges enhance jelly, keeps 60fps
       canvas.width = window.innerWidth * dpr;
       canvas.height = window.innerHeight * dpr;
       canvas.style.width = `${window.innerWidth}px`;
       canvas.style.height = `${window.innerHeight}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      gl?.resize(window.innerWidth, window.innerHeight, dpr);
       if (!s.started) { s.x = window.innerWidth / 2; s.y = window.innerHeight / 2; s.started = true; }
     };
     resize();
@@ -291,9 +349,12 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
     };
     window.addEventListener("pointermove", onPointer, { passive: true });
 
-    const spring = (pos: number, vel: number, target: number, k: number, damp: number, f: number) => {
-      vel = (vel + (target - pos) * k * f) * Math.pow(damp, f);
-      return [pos + vel * f, vel] as const;
+    /* Semi-implicit Euler spring, damping ratio zeta ~0.4-0.5:
+       10-20% overshoot, settles in ~0.6-0.9s. omega = natural freq. */
+    const spring = (pos: number, vel: number, target: number, omega: number, zeta: number, dt: number) => {
+      const acc = omega * omega * (target - pos) - 2 * zeta * omega * vel;
+      vel += acc * dt;
+      return [pos + vel * dt, vel] as const;
     };
 
     const drawFeature = (cx: number, cy: number, R: number, shape: Shape, scale: number) => {
@@ -393,86 +454,134 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       ctx.restore();
     };
 
-    const drawBlob = (
+    const drawBlob2d = (
       cx: number, cy: number, R: number, shape: Shape, radii: Float32Array,
       opts: { squash?: number; stretchA?: number; stretch?: number; happy?: number; blink?: number;
-        featureScale?: number; eyeSqueeze?: number; alpha?: number; rot?: number } = {},
+        featureScale?: number; eyeSqueeze?: number; alpha?: number; rot?: number; morphEnv?: number;
+        word?: { text: string; dx: number; dy: number; size: number; rot: number } } = {},
     ) => {
       const t = s.t;
-      const breathe = s.reduced ? 0 : Math.sin(t * 1.7) * 0.026;
-      const yaw = s.reduced ? 1 : 1 - Math.abs(Math.sin(t * 0.32)) * 0.1;
+      /* Idle: breath 1.5% scale, 3.5s period; wobble handled by caller rot. */
+      const breathe = s.reduced ? 1 : 1 + Math.sin(t * (TAU / 3.5)) * 0.015;
+      const env = s.reduced ? 0 : (opts.morphEnv ?? 0); // morph stretch envelope 0..1
       const sq = opts.squash ?? 0;
-      let sx = (1 + sq * 0.16 + breathe) * yaw;
-      let sy = 1 - sq * 0.14 - breathe;
+      /* Volume-preserving squash: sy from squash+morph stretch, sx = 1/sqrt(sy). */
+      let sy = (1 - sq) * (1 + env * 0.25) * breathe;
+      let sx = breathe / Math.sqrt(Math.max(0.35, sy / breathe));
       const stretch = opts.stretch ?? 0;
       ctx.save();
       ctx.globalAlpha = opts.alpha ?? 1;
       ctx.translate(cx, cy);
-      ctx.rotate(opts.rot ?? 0);
-      if (stretch > 0.01) { ctx.rotate(opts.stretchA ?? 0); sx *= 1 + stretch; sy *= 1 - stretch * 0.62; ctx.rotate(-(opts.stretchA ?? 0)); }
-      /* halo + ground shadow */
-      ctx.beginPath(); ctx.ellipse(0, R * 0.98, R * 0.74, R * 0.15, 0, 0, TAU);
-      ctx.fillStyle = "rgba(59,29,8,0.15)"; ctx.fill();
+      ctx.rotate((opts.rot ?? 0) + env * 0.18 * s.morphDir);
+      if (stretch > 0.01) {
+        ctx.rotate(opts.stretchA ?? 0);
+        sx *= 1 + stretch; sy *= 1 / Math.sqrt(1 + stretch); // volume preserved
+        ctx.rotate(-(opts.stretchA ?? 0));
+      }
+      /* Soft halo only — no drop/contact shadow; the body floats. */
       const halo = ctx.createRadialGradient(0, 0, R * 0.4, 0, 0, R * 1.55);
-      halo.addColorStop(0, css(shape.body, 0.22)); halo.addColorStop(1, css(shape.body, 0));
+      halo.addColorStop(0, css(shape.body, 0.20)); halo.addColorStop(1, css(shape.body, 0));
       ctx.beginPath(); ctx.arc(0, 0, R * 1.55, 0, TAU); ctx.fillStyle = halo; ctx.fill();
 
-      const path = new Path2D();
-      for (let i = 0; i <= N; i++) {
-        const th = ((i % N) / N) * TAU;
-        const wob = s.reduced ? 0 : Math.sin(3 * th + t * 2.2) * 0.014 + Math.sin(5 * th - t * 1.7) * 0.01;
-        const r = R * (radii[i % N] + wob);
-        const px = Math.cos(th) * r * sx, py = Math.sin(th) * r * sy;
-        if (i === 0) path.moveTo(px, py); else path.lineTo(px, py);
-      }
-      path.closePath();
-      const grad = ctx.createRadialGradient(-R * 0.38, -R * 0.48, R * 0.08, 0, 0, R * 1.3);
-      grad.addColorStop(0, css(mix(shape.body, [255, 255, 255], 0.5), 0.94));
-      grad.addColorStop(0.55, css(shape.body, 0.96));
-      grad.addColorStop(1, css(mix(shape.body, [0, 0, 0], 0.16), 0.97));
+      const blobPath = (scale: number) => {
+        const path = new Path2D();
+        for (let i = 0; i <= N; i++) {
+          const th = ((i % N) / N) * TAU;
+          const wob = s.reduced ? 0 : Math.sin(3 * th + t * 1.9) * 0.012 + Math.sin(5 * th - t * 1.5) * 0.009;
+          const r = R * scale * (radii[i % N] + wob);
+          const px = Math.cos(th) * r * sx, py = Math.sin(th) * r * sy;
+          if (i === 0) path.moveTo(px, py); else path.lineTo(px, py);
+        }
+        path.closePath();
+        return path;
+      };
+      const path = blobPath(1);
+
+      /* Fake thickness: thin top-left nearly clear pale, thick centre
+         saturated, dark bottom rim grounds the body. */
+      const grad = ctx.createLinearGradient(-R * 0.5, -R, R * 0.25, R);
+      grad.addColorStop(0, css(mix(shape.body, [255, 255, 255], 0.62), 0.80));
+      grad.addColorStop(0.38, css(mix(shape.body, [255, 255, 255], 0.16), 0.90));
+      grad.addColorStop(0.72, css(shape.body, 0.95));
+      grad.addColorStop(1, css(mix(shape.body, [0, 0, 0], 0.30), 0.97));
       ctx.fillStyle = grad; ctx.fill(path);
 
       ctx.save(); ctx.clip(path);
-      for (let i = 0; i < 9; i++) { // internal bubbles
-        const bx = Math.sin(t * 0.45 + i * 2.4) * R * 0.58;
-        const by = ((t * 16 + i * 53) % (R * 1.9)) - R * 0.95;
-        ctx.beginPath(); ctx.arc(bx, by, 2.5 + (i % 3) * 2.6, 0, TAU);
-        ctx.fillStyle = "rgba(255,255,255,0.38)"; ctx.fill();
+      /* Fake refraction: giant word inverted/distorted through the body,
+         stronger near thin edges, occluded by the thick centre. */
+      if (opts.word && opts.word.text) {
+        ctx.save();
+        try { ctx.filter = "blur(2px)"; } catch { /* filter optional */ }
+        ctx.translate(-opts.word.dx * 1.1, -opts.word.dy * 1.1);
+        ctx.scale(-1.1, 1.1); ctx.rotate(-opts.word.rot);
+        ctx.font = `${opts.word.size}px ${s.displayFont}`;
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillStyle = css(mix(shape.body, [0, 0, 0], 0.55), 0.42);
+        ctx.fillText(opts.word.text, 0, 0);
+        ctx.restore();
+        const thick = ctx.createRadialGradient(0, 0, R * 0.1, 0, 0, R * 1.05);
+        thick.addColorStop(0, css(shape.body, 0.62));
+        thick.addColorStop(0.62, css(shape.body, 0.30));
+        thick.addColorStop(1, css(shape.body, 0.04));
+        ctx.fillStyle = thick; ctx.fillRect(-R * 1.4, -R * 1.4, R * 2.8, R * 2.8);
       }
-      ctx.beginPath(); ctx.ellipse(-R * 0.36, -R * 0.54, R * 0.36, R * 0.15, -0.6, 0, TAU);
-      ctx.fillStyle = "rgba(255,255,255,0.55)"; ctx.fill(); // specular arc
-      ctx.beginPath(); ctx.arc(-R * 0.52, -R * 0.38, R * 0.055, 0, TAU);
-      ctx.fillStyle = "rgba(255,255,255,0.8)"; ctx.fill(); // specular dot
-      ctx.beginPath(); ctx.arc(0, 0, R * 0.97, Math.PI * 0.15, Math.PI * 0.62);
-      ctx.strokeStyle = "rgba(255,255,255,0.35)"; ctx.lineWidth = R * 0.05; ctx.stroke(); // rim light
+      /* Inner lighter core (~0.72) for fake thickness depth. */
+      const core = ctx.createRadialGradient(-R * 0.22, -R * 0.3, R * 0.05, 0, 0, R * 0.78);
+      core.addColorStop(0, "rgba(255,255,255,0.34)");
+      core.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = core; ctx.fill(blobPath(0.72));
+      /* Tiny internal bubbles, lower/thinner regions. */
+      for (let i = 0; i < 9; i++) {
+        const bx = Math.sin(t * 0.4 + i * 2.4) * R * 0.6;
+        const by = R * 0.15 + ((t * 11 + i * 47) % (R * 0.85));
+        ctx.beginPath(); ctx.arc(bx, by, 1.4 + (i % 3) * 1.5, 0, TAU);
+        ctx.fillStyle = "rgba(255,255,255,0.42)"; ctx.fill();
+      }
+      /* Hard-edged white window specular, top-left. */
+      ctx.save();
+      ctx.translate(-R * 0.36, -R * 0.52); ctx.rotate(-0.5);
+      ctx.beginPath(); ctx.roundRect(-R * 0.21, -R * 0.075, R * 0.42, R * 0.15, R * 0.07);
+      ctx.fillStyle = "rgba(255,255,255,0.88)"; ctx.fill();
+      ctx.restore();
+      ctx.beginPath(); ctx.roundRect(-R * 0.09, -R * 0.88, R * 0.18, R * 0.045, R * 0.02);
+      ctx.fillStyle = "rgba(255,255,255,0.75)"; ctx.fill(); // top dash
+      /* Fresnel rim: thin streak right, bright caustic along bottom edge. */
+      ctx.beginPath(); ctx.arc(0, 0, R * 0.965, -Math.PI * 0.32, Math.PI * 0.18);
+      ctx.strokeStyle = "rgba(255,255,255,0.5)"; ctx.lineWidth = R * 0.035; ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, R * 0.94, Math.PI * 0.18, Math.PI * 0.82);
+      ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = R * 0.07; ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, R * 0.9, Math.PI * 0.3, Math.PI * 0.7);
+      ctx.strokeStyle = css(mix(shape.body, [255, 255, 255], 0.55), 0.8); ctx.lineWidth = R * 0.1; ctx.stroke();
       ctx.restore();
 
-      for (let i = 0; i < 4; i++) { // satellite droplets
-        const a = t * (0.42 + i * 0.15) + i * 1.7;
-        ctx.beginPath();
-        ctx.arc(Math.cos(a) * R * 1.24, Math.sin(a) * R * 0.94, R * (0.045 + i * 0.016), 0, TAU);
-        ctx.fillStyle = css(shape.body, 0.85); ctx.fill();
+      for (let i = 0; i < 4; i++) { // external droplets, elongating into drips
+        const a = t * (0.4 + i * 0.14) + i * 1.7;
+        const dx = Math.cos(a) * R * 1.24, dy = Math.sin(a) * R * 0.96;
+        ctx.save(); ctx.translate(dx, dy); ctx.rotate(a + Math.PI / 2);
+        ctx.beginPath(); ctx.ellipse(0, 0, R * (0.035 + i * 0.012), R * (0.06 + i * 0.02), 0, 0, TAU);
+        ctx.fillStyle = css(shape.body, 0.85); ctx.fill(); ctx.restore();
       }
 
       drawFeature(0, 0, R, shape, opts.featureScale ?? 1);
 
-      /* eyes — the emotion channel */
+      /* Eyes — glossy black ovals, square window highlight. */
       const glyphy = ["check", "clock", "coin", "question", "letter"].includes(shape.feature);
       const eyeY = shape.eyeY * R;
       const lookX = (s.pointerX - 0.5) * R * 0.14, lookY = (s.pointerY - 0.5) * R * 0.08;
-      const open = Math.max(0.05, (1 - (opts.blink ?? 0)) * (1 - (opts.eyeSqueeze ?? 0) * 0.92));
+      const open = Math.max(0.1, (1 - (opts.blink ?? 0) * 0.9) * (1 - (opts.eyeSqueeze ?? 0) * 0.9));
       ctx.strokeStyle = "#241207"; ctx.fillStyle = "#241207";
       ctx.lineWidth = Math.max(3, R * 0.045); ctx.lineCap = "round";
       [-1, 1].forEach((side) => {
         const ex = side * R * 0.3 + lookX, ey = eyeY + lookY;
         if ((opts.happy ?? 0) > 0.4) {
           ctx.beginPath(); ctx.arc(ex, ey + R * 0.06, R * 0.13, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+        } else if (open < 0.32) { // squint slit
+          ctx.beginPath(); ctx.moveTo(ex - R * 0.09, ey); ctx.lineTo(ex + R * 0.09, ey); ctx.stroke();
         } else {
           ctx.beginPath(); ctx.ellipse(ex, ey, R * 0.085, R * 0.145 * open, 0, 0, TAU); ctx.fill();
-          if (open > 0.4) {
-            ctx.beginPath(); ctx.arc(ex + R * 0.03, ey - R * 0.05, R * 0.028, 0, TAU);
-            ctx.fillStyle = "#fff"; ctx.fill(); ctx.fillStyle = "#241207";
-          }
+          ctx.fillStyle = "rgba(255,255,255,0.95)";
+          ctx.fillRect(ex - R * 0.035, ey - R * 0.09 * open, R * 0.05, R * 0.05); // window highlight
+          ctx.fillStyle = "#241207";
         }
       });
       if (!glyphy && shape.feature === "none") {
@@ -481,11 +590,34 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       ctx.restore();
     };
 
+    type BlobOpts = { squash?: number; stretchA?: number; stretch?: number; happy?: number; blink?: number;
+      featureScale?: number; eyeSqueeze?: number; alpha?: number; rot?: number; morphEnv?: number;
+      word?: { text: string; dx: number; dy: number; size: number; rot: number } };
+    const drawBlob = (cx: number, cy: number, R: number, shape: Shape, radii: Float32Array, opts: BlobOpts = {}) => {
+      if (!gl) { drawBlob2d(cx, cy, R, shape, radii, opts); return; }
+      const breathe = s.reduced ? 1 : 1 + Math.sin(s.t * (TAU / 3.5)) * 0.015;
+      const env = s.reduced ? 0 : (opts.morphEnv ?? 0);
+      let sy = (1 - (opts.squash ?? 0)) * (1 + env * 0.25) * breathe;
+      let sx = breathe / Math.sqrt(Math.max(0.35, sy / breathe));
+      const stretch = opts.stretch ?? 0;
+      if (stretch > 0.01) { sx *= 1 + stretch; sy *= 1 / Math.sqrt(1 + stretch); }
+      glEntities.push({
+        cx, cy, r: R, alpha: opts.alpha ?? 1, color: shape.body, sx, sy,
+        rot: (opts.rot ?? 0) + env * 0.18 * s.morphDir,
+        feature: FEATURE_ID[shape.feature], featureScale: opts.featureScale ?? 1,
+        eyeY: shape.eyeY, happy: opts.happy ?? 0, blink: opts.blink ?? 0,
+        eyeSqueeze: opts.eyeSqueeze ?? 0,
+        glyph: shape.glyph ?? (shape.feature === "note" ? "\u266a" : ""),
+        droplets: opts.word ? 1 : 0,
+        seed: (cx * 0.01 + cy * 0.013) % 10,
+        radii,
+      });
+    };
+
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       if (!running) return;
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      const f = Math.min(3, dt * 60); // frame units for spring constants
       s.t += dt;
       const w = window.innerWidth, h = window.innerHeight;
       const p = window.scrollY + h * 0.55;
@@ -519,47 +651,61 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       const trot = L(A.rot, B.rot);
       const sideOp = L(A.side, B.side), splitT = L(A.split, B.split);
 
-      /* --- springs: position / radius / rotation (under-damped) --- */
-      const dragK = s.dragging ? 0.16 : 0.042, dragDamp = s.dragging ? 0.68 : 0.865;
-      [s.x, s.vx] = spring(s.x, s.vx, tx + s.dragDX, dragK, dragDamp, f);
-      [s.y, s.vy] = spring(s.y, s.vy, ty + s.dragDY, dragK, dragDamp, f);
-      [s.r, s.vr] = spring(s.r, s.vr, tr, 0.05, 0.84, f);
-      [s.rot, s.vrot] = spring(s.rot, s.vrot, trot, 0.045, 0.85, f);
-      s.squashV = (s.squashV + (-0.09 * s.squash) * f * 8) * Math.pow(0.86, f);
-      s.squash += s.squashV * f * 0.12;
+      /* --- springs: position / radius / rotation, zeta ~0.45 --- */
+      const posW = s.dragging ? 16 : 8, posZ = s.dragging ? 0.55 : 0.45;
+      [s.x, s.vx] = spring(s.x, s.vx, tx + s.dragDX, posW, posZ, dt);
+      [s.y, s.vy] = spring(s.y, s.vy, ty + s.dragDY, posW, posZ, dt);
+      [s.r, s.vr] = spring(s.r, s.vr, tr, 9, 0.45, dt);
+      [s.rot, s.vrot] = spring(s.rot, s.vrot, trot, 8, 0.45, dt);
+      [s.squash, s.squashV] = spring(s.squash, s.squashV, 0, 14, 0.35, dt);
+      s.morph = Math.min(1, s.morph + dt / 1.0); // morph 0.8-1.2s
+      const morphEnv = s.reduced ? 0 : Math.sin(Math.PI * s.morph);
 
       /* --- per-vertex morph springs --- */
       let energy = 0;
       for (let v = 0; v < N; v++) {
         const target = s.shape.profile((v / N) * TAU);
-        s.vel[v] = (s.vel[v] + (target - s.radii[v]) * 0.055 * f) * Math.pow(0.80, f);
-        s.radii[v] += s.vel[v] * f;
+        [s.radii[v], s.vel[v]] = spring(s.radii[v], s.vel[v], target, 11, 0.42, dt);
         energy += Math.abs(s.vel[v]);
       }
       energy /= N;
-      [s.featureT, s.featureV] = spring(s.featureT, s.featureV, 1, 0.06, 0.79, f);
-      const featureScale = Math.max(0.45, easeOutBack(Math.min(1, s.featureT)));
+      [s.featureT, s.featureV] = spring(s.featureT, s.featureV, 1, 10, 0.45, dt);
+      /* Features emerge staggered inside the morph, easeOutBack. */
+      const featureScale = Math.max(0.3, easeOutBack(clamp01((s.featureT - 0.15) / 0.85)));
 
       /* --- colour theming: body fast, background lags (liquid lag) --- */
-      const bodyK = 1 - Math.pow(1 - 0.085, f), bgK = 1 - Math.pow(1 - 0.034, f);
-      s.body = mix(s.body, s.shape.body, bodyK);
-      s.bg = mix(s.bg, s.shape.bg, bgK);
+      const bodyK = 1 - Math.exp(-dt / 0.16), bgK = 1 - Math.exp(-dt / 0.45);
+      s.body = mixLch(s.body, s.shape.body, bodyK);
+      s.bg = mixLch(s.bg, s.shape.bg, bgK);
       root.style.backgroundColor = css(s.bg);
       document.body.style.backgroundColor = css(s.bg);
+      /* Disc wipe: new theme expands from behind the character. */
+      const wipeEl = wipeRef.current;
+      if (wipeEl) {
+        if (s.wipe) {
+          s.wipe.t += dt / 0.7;
+          const e = 1 - Math.pow(1 - clamp01(s.wipe.t), 3);
+          wipeEl.style.backgroundColor = css(s.wipe.color);
+          wipeEl.style.clipPath = `circle(${e * 150}vw at ${s.wipe.x}px ${s.wipe.y}px)`;
+          wipeEl.style.opacity = "1";
+          if (s.wipe.t >= 1) { s.bg = [...s.wipe.color] as RGB; s.wipe = null; }
+        } else wipeEl.style.opacity = "0";
+      }
 
       /* --- giant word (fixed DOM behind canvas) --- */
       const wordEl = wordRef.current;
       if (wordEl) {
         const wText = near.word();
         if (wText !== s.wordText) { s.wordText = wText; wordEl.textContent = wText; }
-        const wk = 1 - Math.pow(1 - 0.07, f);
+        const wk = 1 - Math.exp(-dt / 0.15); // ~150ms scroll-target lag
         s.wordX += (tx - s.wordX) * wk;
         s.wordY += (L(A.wordY, B.wordY) * h - s.wordY) * wk;
         const fit = (w * 0.94) / Math.max(1, wText.length * 0.60);
         s.wordSize += (Math.min(L(A.wordSize, B.wordSize) * w, 230, fit) - s.wordSize) * wk;
         wordEl.style.color = css(mix(s.body, [0, 0, 0], 0.55), 0.92);
         s.wordOp += (L(A.wordOp, B.wordOp) - s.wordOp) * wk;
-        wordEl.style.transform = `translate(-50%,-50%) translate(${s.wordX}px,${s.wordY}px)`;
+        s.wordRot = morphEnv * 0.06 * s.morphDir; // word arcs during morph, settles straight
+        wordEl.style.transform = `translate(-50%,-50%) translate(${s.wordX}px,${s.wordY}px) rotate(${s.wordRot}rad)`;
         wordEl.style.fontSize = `${s.wordSize}px`;
         wordEl.style.opacity = String(s.wordOp);
       }
@@ -567,13 +713,19 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       /* --- idle life --- */
       s.happy = Math.max(0, s.happy - dt * 0.65);
       s.nextBlink -= dt;
-      if (s.nextBlink <= 0) { s.blink = 1; s.nextBlink = 2.1 + Math.random() * 2.8; }
-      s.blink = Math.max(0, s.blink - dt * 7);
-      const bob = s.reduced ? 0 : Math.sin(s.t * 1.4) * 6;
+      if (s.nextBlink <= 0) { s.blinkT = 0; s.nextBlink = 2.5 + Math.random() * 2.0; }
+      s.blinkT += dt;
+      s.blink = s.blinkT < 0.22 ? Math.sin(Math.PI * (s.blinkT / 0.22)) : 0; // ~100ms to 0.1 height
+      const blinkFor = (phase: number) => {
+        const cyc = (s.t + phase) % 3.6;
+        return cyc < 0.22 ? Math.sin(Math.PI * (cyc / 0.22)) : 0;
+      };
+      const bob = s.reduced ? 0 : Math.sin(s.t * (TAU / 3.5)) * Math.min(6, h * 0.008);
       const cx = s.x, cy = s.y + bob;
-      const pinch = Math.min(0.3, energy * 2.4); // volume-preserving morph pinch
+      const pinch = Math.min(0.16, energy * 0.55); // morph pinch, volume preserved in drawBlob
 
       ctx.clearRect(0, 0, w, h);
+      glEntities.length = 0;
 
       /* carousel side blobs, half-cropped */
       if (sideOp > 0.02) {
@@ -615,18 +767,18 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
           const slotX = w * SLOTS[idx % SLOTS.length][0];
           const slotY = h * SLOTS[idx % SLOTS.length][1];
           const gx = s.merging ? cx : slotX, gy = s.merging ? cy : slotY;
-          [pc.x, pc.vx] = spring(pc.x, pc.vx, gx, 0.045, 0.85, f);
-          [pc.y, pc.vy] = spring(pc.y, pc.vy, gy, 0.045, 0.85, f);
+          [pc.x, pc.vx] = spring(pc.x, pc.vx, gx, 8, 0.45, dt);
+          [pc.y, pc.vy] = spring(pc.y, pc.vy, gy, 8, 0.45, dt);
+          pc.morph = Math.min(1, pc.morph + dt / 1.0);
           let pEnergy = 0;
           for (let v = 0; v < N; v++) {
             const target = pc.shape.profile((v / N) * TAU);
-            pc.vel[v] = (pc.vel[v] + (target - pc.radii[v]) * 0.055 * f) * Math.pow(0.80, f);
-            pc.radii[v] += pc.vel[v] * f;
+            [pc.radii[v], pc.vel[v]] = spring(pc.radii[v], pc.vel[v], target, 11, 0.42, dt);
             pEnergy += Math.abs(pc.vel[v]);
           }
           pc.happy = Math.max(0, pc.happy - dt * 0.65);
           drawBlob(pc.x, pc.y, Math.min(w * 0.30, 330) * 0.42, pc.shape, pc.radii,
-            { happy: pc.happy, blink: s.blink, featureScale: 1, eyeSqueeze: Math.min(1, pEnergy / N * 3), rot: Math.sin(s.t * 1.3 + pc.born) * 0.07 });
+            { happy: pc.happy, blink: blinkFor(pc.born * 1.7), featureScale: 1, morphEnv: Math.sin(Math.PI * pc.morph), eyeSqueeze: Math.min(1, pEnergy / N * 3), rot: Math.sin(s.t * 1.3 + pc.born) * 0.03 });
         });
         if (s.merging && s.pieces.every((pc) => Math.hypot(pc.x - cx, pc.y - cy) < s.r * 0.55)) {
           s.pieces = []; s.merging = false; s.happy = 1; s.squashV += 2.2;
@@ -635,14 +787,37 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         }
       }
 
+      /* Gooey neck: pieces near the body / merge / hard drag stretch. */
+      const neck = (nx: number, ny: number, color: RGB, strength: number) => {
+        const d = Math.hypot(nx - cx, ny - cy);
+        if (d < 4 || d > s.r * 2.4) return;
+        const a = Math.atan2(ny - cy, nx - cx);
+        ctx.save(); ctx.translate((cx + nx) / 2, (cy + ny) / 2); ctx.rotate(a);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, d / 2, Math.max(3, s.r * 0.34 * strength * (1 - d / (s.r * 2.6))), 0, 0, TAU);
+        ctx.fillStyle = css(color, 0.9); ctx.fill(); ctx.restore();
+      };
+      if (heroZone || s.merging) s.pieces.forEach((pc) => neck(pc.x, pc.y, pc.shape.body, s.merging ? 1 : 0.8));
+      if (s.dragging && Math.hypot(s.dragDX, s.dragDY) > s.r * 0.7) neck(cx + s.dragDX, cy + s.dragDY, s.body, 0.9);
+
       /* main character */
       const dragDist = Math.hypot(s.dragDX, s.dragDY);
       const stretch = s.dragging ? Math.min(0.34, dragDist / Math.max(1, s.r) * 0.22) : 0;
       drawBlob(cx, cy, s.r, { ...s.shape, body: s.body }, s.radii, {
-        squash: s.squash + pinch, happy: s.happy, blink: s.blink,
-        featureScale, eyeSqueeze: Math.min(1, energy * 3.2), rot: s.rot,
+        squash: s.squash * 0.55 - pinch, happy: s.happy, blink: s.blink, morphEnv,
+        featureScale, eyeSqueeze: Math.min(1, energy * 3.2),
+        rot: s.rot + (s.reduced ? 0 : Math.sin(s.t * 0.9) * 0.026), // +-1.5deg wobble
         stretch, stretchA: Math.atan2(s.dragDY, s.dragDX),
+        word: { text: s.wordText, dx: s.wordX - cx, dy: s.wordY - cy, size: s.wordSize, rot: s.wordRot },
       });
+
+      if (gl) {
+        const ok = gl.render(glEntities, {
+          text: s.wordText, x: s.wordX, y: s.wordY, size: s.wordSize, rot: s.wordRot,
+          color: mix(s.body, [0, 0, 0], 0.55), font: s.displayFont,
+        }, s.t, w, h, s.bodyFont);
+        if (!ok) gl = null; // context lost: Canvas2D fallback from next frame
+      }
 
       /* particles */
       s.particles = s.particles.filter((pt) => pt.life > 0);
@@ -706,7 +881,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       for (let v = 0; v < N; v++) radii[v] = shape.profile((v / N) * TAU);
       const pc: Piece = {
         id: Date.now() + s.pieces.length, shape, radii, vel: new Float32Array(N),
-        x: s.x + s.dragDX, y: s.y + s.dragDY, vx: dx * 0.06, vy: dy * 0.06, happy: 1, born: s.t,
+        x: s.x + s.dragDX, y: s.y + s.dragDY, vx: dx * 0.06, vy: dy * 0.06, happy: 1, born: s.t, morph: 1,
       };
       s.pieces.push(pc);
       setPieceInfo(s.pieces.map((p) => ({ id: p.id, label: p.shape.label })));
@@ -740,7 +915,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
     if (hit) {
       const idx = ROLES.findIndex((r) => r.id === KEYWORDS[hit]);
       if (selected >= 0 && s.pieces[selected]) {
-        s.pieces[selected].shape = ROLES[idx];
+        s.pieces[selected].shape = ROLES[idx]; s.pieces[selected].morph = 0;
         s.pieces[selected].happy = 1;
         setPieceInfo(s.pieces.map((p) => ({ id: p.id, label: p.shape.label })));
         pop(640);
@@ -763,11 +938,11 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         profile: () => SHRINK, feature: "letter", eyeY: -0.62, glyph: word[0].toUpperCase(),
       };
       if (selected >= 0 && s.pieces[selected]) {
-        s.pieces[selected].shape = letter; s.pieces[selected].happy = 1;
+        s.pieces[selected].shape = letter; s.pieces[selected].morph = 0; s.pieces[selected].happy = 1;
         setPieceInfo(s.pieces.map((p) => ({ id: p.id, label: p.shape.label })));
       } else {
         s.letterShape = letter;
-        setShape(letter, "letter");
+        setShape(letter, "letter"); startWipe(letter.bg);
       }
       s.squashV += 0.7; pop(500 + (hash % 300));
     }
@@ -832,10 +1007,14 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
           clipPath: phase >= 1 ? "circle(120% at 50% 50%)" : "circle(0% at 50% 50%)",
           opacity: phase >= 2 ? 0 : 1,
         }} />
+      {/* theme disc wipe, behind word and character */}
+      <div ref={wipeRef} aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-[3]" style={{ opacity: 0 }} />
       {/* giant word behind the translucent body */}
       <div ref={wordRef} aria-hidden="true"
         className="jelly-giant-word pointer-events-none fixed top-0 left-0 z-[4]">GROWX</div>
       {/* the one persistent character */}
+      <canvas ref={glCanvasRef} className="pointer-events-none fixed inset-0 z-[5] h-full w-full" aria-hidden="true" />
       <canvas ref={canvasRef} className="pointer-events-none fixed inset-0 z-[5] h-full w-full" aria-hidden="true" />
       <button ref={hitRef} type="button"
         aria-label={`Card preview for ${role.label}. Activate to change profession.`}
