@@ -3,8 +3,7 @@
 // Theme 8 — Jelly
 // Full-feature card theme matching the jelly homepage: Bagel Fat One +
 // Figtree, pastel profession-tinted background, bubbly rounded cards and
-// buttons, and a cute lightweight CSS/SVG jelly mascot (squash bounce,
-// drag-to-play spring-back; no WebGL, so card pages stay fast).
+// buttons, and an interactive WebGL jelly with a static GPU fallback.
 // Feature parity with Theme 7: cover, logo, owner/designation/category,
 // about, business details, services with photos/prices + per-service
 // enquiry, full gallery with lightbox, videos (YouTube), Google Reviews
@@ -12,7 +11,7 @@
 // QR, install-app (PWA), save contact (vCard), card views, click
 // tracking and a sticky mobile action bar.
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -22,6 +21,7 @@ import {
   CalendarDays, Sparkles,
 } from "lucide-react";
 import styles from "./Theme8Card.module.css";
+import { JellyGL, type GLEntity } from "@/components/jelly-gl";
 import { resolveBrandPalette } from "@/lib/brand";
 
 interface Theme8Business {
@@ -71,72 +71,147 @@ function parseList<T>(value: unknown): T[] {
 
 const isHex = (v?: string | null) => Boolean(v && /^#[0-9a-fA-F]{6}$/.test(v));
 
-/** Cute jelly mascot: pure SVG + CSS, drag-to-play with spring-back. */
-function JellyMascot({ color, size = 92 }: { color: string; size?: number }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const uid = useId().replace(/:/g, "");
-  const drag = useRef<{ x: number; y: number; dx: number; dy: number } | null>(null);
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
-  const [dragging, setDragging] = useState(false);
+/** A brand-coloured, shader-rendered jelly with inertial drag and shape morphing. */
+function JellyMascot({ color, category }: { color: string; category?: string | null }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const stageRef = useRef<HTMLButtonElement>(null);
+  const [ready, setReady] = useState(false);
+  const [changed, setChanged] = useState(false);
+  const gesture = useRef({ id: -1, x: 0, y: 0, dx: 0, dy: 0, moved: false });
+  const motion = useRef({ x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, squish: 0, vs: 0, pulse: 0, object: 0, previous: 0, mix: 1 });
+  const role = category?.toLowerCase() || "";
+  const shape = /dent|tooth/.test(role) ? 4
+    : /photo|video|studio/.test(role) ? 2
+    : /salon|barber/.test(role) ? 3
+    : /gym|fitness/.test(role) ? 9
+    : /school|educat|coach/.test(role) ? 10
+    : /cafe|restaurant|food|bakery/.test(role) ? 11
+    : /real estate|property|builder/.test(role) ? 14
+    : /medical|health|clinic/.test(role) ? 15
+    : /shop|retail|store/.test(role) ? 24
+    : /dj|audio|music/.test(role) ? 6 : 8;
+  const word = (category?.trim() || "HELLO").slice(0, 22).toUpperCase();
 
-  const onDown = (e: React.PointerEvent) => {
-    if (!e.isPrimary || e.button !== 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    drag.current = { x: e.clientX, y: e.clientY, dx: offset.x, dy: offset.y };
-  };
-  const onMove = (e: React.PointerEvent) => {
-    if (!e.isPrimary || !drag.current) return;
-    const dx = e.clientX - drag.current.x;
-    const dy = e.clientY - drag.current.y;
-    const captured = e.currentTarget.hasPointerCapture(e.pointerId);
-    if (!captured && Math.abs(dx) < 5) return;
-    if (e.pointerType === "touch" && Math.abs(dy) > Math.abs(dx)) return;
-    if (!captured) e.currentTarget.setPointerCapture(e.pointerId);
-    setDragging(true);
-    setOffset({ x: Math.max(-32, Math.min(32, dx)), y: Math.max(-12, Math.min(12, dy)) });
-  };
-  const onUp = () => { drag.current = null; setDragging(false); setOffset({ x: 0, y: 0 }); };
+  useEffect(() => {
+    const canvas = canvasRef.current, stage = stageRef.current;
+    if (!canvas || !stage) return;
+    let renderer: JellyGL;
+    try { renderer = new JellyGL(canvas); }
+    catch { return; }
+    const rgb: [number, number, number] = [parseInt(color.slice(1, 3), 16), parseInt(color.slice(3, 5), 16), parseInt(color.slice(5, 7), 16)];
+    const tint: [number, number, number] = rgb.map(v => Math.round(v * .24 + 255 * .76)) as [number, number, number];
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const radii = new Float32Array(72).fill(1);
+    let width = 0, height = 0, raf = 0, visible = true, disposed = false, last = 0;
+    let didDraw = false;
+    const state = motion.current;
+    const render = (now: number) => {
+      if (disposed || !visible || document.hidden || !width || !height) { raf = 0; return; }
+      const t = now / 1000;
+      const dt = last ? Math.min(.035, (now - last) / 1000) : 1 / 60;
+      last = now;
+      const still = reduced.matches;
+      if (still) {
+        state.x = state.y = state.vx = state.vy = state.squish = 0;
+        state.mix = 1;
+      } else {
+        // Underdamped springs: position and squash settle independently.
+        state.vx += ((state.tx - state.x) * 105 - state.vx * 12) * dt;
+        state.vy += ((state.ty - state.y) * 105 - state.vy * 12) * dt;
+        state.x += state.vx * dt;
+        state.y += state.vy * dt;
+        const stretch = Math.min(.35, Math.hypot(state.tx, state.ty) / 150) + state.pulse;
+        state.vs += ((stretch - state.squish) * 95 - state.vs * 9) * dt;
+        state.squish += state.vs * dt;
+        state.pulse *= Math.exp(-dt * 7);
+        state.mix = Math.min(1, state.mix + dt * 2.3);
+      }
+      const r = Math.min(width * .27, height * .32, 108);
+      const bob = still ? 0 : Math.sin(t * 2.1) * 3;
+      const squash = Math.max(-.16, Math.min(.4, state.squish));
+      const entity: GLEntity = {
+        cx: width / 2 + state.x, cy: height * .46 + state.y + bob, r, alpha: 1,
+        color: rgb, sx: 1 + squash, sy: 1 / (1 + squash), rot: state.x * .003,
+        feature: 0, featureScale: 1, eyeY: -.12,
+        happy: gesture.current.id >= 0 ? 1 : .65,
+        blink: still ? 0 : Math.max(0, 1 - Math.abs((t % 5.7) - 5.3) * 12),
+        eyeSqueeze: Math.min(.5, Math.abs(squash)), glyph: "", droplets: 0, seed: 1,
+        object: state.object, prevObject: state.previous, objectMix: state.mix, faceScale: 1, radii,
+      };
+      try {
+        if (!renderer.render([entity], { text: word, x: width / 2, y: height * .43,
+          size: Math.min(66, width / Math.max(3, word.length * .49)), rot: -.045,
+          color: tint, font: "Figtree, system-ui, sans-serif" }, still ? 0 : t, width, height, "Figtree, sans-serif")) {
+          setReady(false); raf = 0; return;
+        }
+      } catch { setReady(false); raf = 0; return; }
+      if (!didDraw) { didDraw = true; setReady(true); }
+      raf = requestAnimationFrame(render);
+    };
+    const wake = () => { if (!raf && !disposed && visible && !document.hidden) { last = 0; raf = requestAnimationFrame(render); } };
+    const resize = () => {
+      const rect = stage.getBoundingClientRect();
+      width = Math.round(rect.width); height = Math.round(rect.height);
+      if (width && height) renderer.resize(width, height, Math.min(window.devicePixelRatio || 1, 1.15));
+      wake();
+    };
+    const ro = new ResizeObserver(resize);
+    ro.observe(stage); resize();
+    const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (visible) wake(); }, { rootMargin: "50px" });
+    observer.observe(stage);
+    document.addEventListener("visibilitychange", wake);
+    return () => {
+      disposed = true; cancelAnimationFrame(raf); ro.disconnect(); observer.disconnect();
+      document.removeEventListener("visibilitychange", wake);
+    };
+  }, [color, word]);
 
-  const stretch = Math.min(0.28, Math.hypot(offset.x, offset.y) / 160);
+  const release = () => {
+    gesture.current.id = -1;
+    motion.current.tx = motion.current.ty = 0;
+  };
   return (
-    <div
-      ref={ref}
-      role="img"
-      aria-label="Jelly mascot — drag to play"
-      className={`t8-mascot select-none ${dragging ? "cursor-grabbing" : "cursor-grab"}`}
-      style={{
-        width: size, height: size, touchAction: "pan-y",
-        transform: `translate(${offset.x}px, ${offset.y}px) scale(${1 + stretch}, ${1 - stretch * 0.7})`,
-        transition: dragging ? "none" : "transform .55s cubic-bezier(.34,1.8,.4,1)",
+    <button ref={stageRef} type="button"
+      aria-label="Play with the glass jelly. Drag sideways or tap to change its shape."
+      aria-pressed={changed}
+      className="relative block w-full overflow-hidden rounded-[32px] cursor-grab active:cursor-grabbing select-none"
+      style={{ height: "clamp(240px, 70vw, 330px)", touchAction: "pan-y",
+        background: "radial-gradient(ellipse at 50% 36%, white 0%, color-mix(in srgb, var(--t8-accent) 19%, white) 74%)" }}
+      onPointerDown={e => {
+        if (!e.isPrimary || e.button !== 0) return;
+        gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, moved: false };
       }}
-      onPointerDown={onDown}
-      onPointerMove={onMove}
-      onPointerUp={onUp}
-      onPointerCancel={onUp}
-      onLostPointerCapture={onUp}
-      onPointerLeave={() => { if (!dragging) onUp(); }}
-    >
-      <svg viewBox="0 0 120 120" className="t8-bob h-full w-full" aria-hidden="true">
-        <defs>
-          <radialGradient id={uid + "-body"} cx="30%" cy="20%" r="85%">
-            <stop offset="0" stopColor="white" stopOpacity=".88" />
-            <stop offset=".38" stopColor={color} stopOpacity=".85" />
-            <stop offset="1" stopColor={color} />
-          </radialGradient>
-          <linearGradient id={uid + "-gloss"} x2=".4" y2="1">
-            <stop stopColor="white" stopOpacity=".88" />
-            <stop offset="1" stopColor="white" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <ellipse cx="60" cy="109" rx="36" ry="5" fill={color} opacity=".22" />
-        <path d="M14 79 C8 46 30 15 60 16 C92 15 113 45 106 80 C103 100 83 105 60 105 C34 105 17 101 14 79 Z" fill={`url(#${uid}-body)`} stroke={color} strokeWidth="1.5" />
-        <path d="M24 52 C27 33 43 23 61 24 C45 28 34 39 31 53 Q27 60 24 52Z" fill={`url(#${uid}-gloss)`} />
-        <ellipse cx="45" cy="62" rx="4.5" ry="7" fill="#25151c" />
-        <ellipse cx="75" cy="62" rx="4.5" ry="7" fill="#25151c" />
-        <path d="M54 76 Q60 82 66 76" stroke="#25151c" strokeWidth="2.8" fill="none" strokeLinecap="round" />
-        <ellipse cx="33" cy="75" rx="6" ry="3" fill="white" opacity=".36" />
-        <ellipse cx="87" cy="75" rx="6" ry="3" fill="white" opacity=".36" />
-      </svg>
-    </div>
+      onPointerMove={e => {
+        const g = gesture.current;
+        if (g.id !== e.pointerId) return;
+        g.dx = e.clientX - g.x; g.dy = e.clientY - g.y;
+        if (!g.moved && (Math.abs(g.dx) < 6 || (e.pointerType === "touch" && Math.abs(g.dy) > Math.abs(g.dx)))) return;
+        g.moved = true;
+        if (!e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.setPointerCapture(e.pointerId);
+        motion.current.tx = Math.max(-62, Math.min(62, g.dx * .78));
+        motion.current.ty = Math.max(-24, Math.min(24, g.dy * .48));
+      }}
+      onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
+      onPointerLeave={() => { if (!gesture.current.moved) release(); }}
+      onClick={e => {
+        if (e.detail !== 0 && gesture.current.moved) { gesture.current.moved = false; return; }
+        const state = motion.current;
+        state.previous = state.object;
+        state.object = state.object === 0 ? shape : 0;
+        state.mix = 0; state.pulse = .26;
+        setChanged(state.object !== 0);
+      }}>
+      {!ready && <div aria-hidden="true" className="absolute inset-0 grid place-items-center">
+        <div className="grid h-36 w-40 place-items-center rounded-[45%_48%_42%_45%] shadow-xl"
+          style={{ background: "radial-gradient(circle at 30% 22%, #fff, " + color + " 53%, color-mix(in srgb, " + color + " 60%, #25151c))" }}>
+          <span className="text-2xl tracking-[.22em] text-[#25151c]">● ●</span>
+        </div>
+      </div>}
+      <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 pointer-events-none" style={{ opacity: ready ? 1 : 0 }} />
+      <span className="absolute bottom-4 inset-x-0 text-center text-xs font-bold pointer-events-none" style={{ color: "var(--t8-strong)" }}>
+        {ready ? "Drag to stretch · Tap to transform" : "Brand jelly"}
+      </span>
+    </button>
   );
 }
 
@@ -343,29 +418,25 @@ export default function Theme8Card({ business, viewCount }: { business: Theme8Bu
       style={{ ["--t8-accent" as string]: accent }}
     >
       <section className={styles.hero} aria-labelledby="t8-business-name">
-        <div className={styles.cover}>
-          {business.coverPhoto ? image(business.coverPhoto, `${business.businessName} cover`) : <span className={styles.coverWord} aria-hidden="true">{business.category || "HELLO"}</span>}
-        </div>
-        <div className={styles.identity}>
-          <div className={styles.identityTop}>
+        <JellyMascot color={accent} category={business.category} />
+        <div className={styles.identity} style={{ marginTop: 14 }}>
+          <div className={styles.identityTop} style={{ minHeight: 0, justifyContent: "center" }}>
             {business.logo ? (
               <div className={styles.logo}>{image(business.logo, business.businessName, "object-contain")}</div>
             ) : (
               <div className={styles.logo} aria-hidden="true">{business.businessName.trim().charAt(0).toUpperCase()}</div>
             )}
-            <div className={styles.mascot}>
-              <JellyMascot color={accent} size={132} />
-            </div>
+
           </div>
           {(business.category || business.showCardViews) && (
-            <div className={styles.metadata}>
+            <div className={styles.metadata} style={{ justifyContent: "center" }}>
               {business.category && <span>{business.category}</span>}
               {business.showCardViews && <span><Eye size={13} aria-hidden="true" /> {viewCount} views</span>}
             </div>
           )}
-          <h1 id="t8-business-name">{business.businessName}</h1>
+          <h1 id="t8-business-name" className="text-center">{business.businessName}</h1>
           {(business.ownerName || business.designation) && (
-            <p className={styles.byline}>{[business.ownerName, business.designation].filter(Boolean).join(" · ")}</p>
+            <p className={`${styles.byline} text-center`}>{[business.ownerName, business.designation].filter(Boolean).join(" · ")}</p>
           )}
           {(business.address || business.businessHours) && (
             <div className={styles.details}>
@@ -391,6 +462,7 @@ export default function Theme8Card({ business, viewCount }: { business: Theme8Bu
       </section>
 
       <div className="space-y-8 px-4 py-7 sm:px-6">
+        {business.coverPhoto && <div className={styles.cover}>{image(business.coverPhoto, `${business.businessName} cover`)}</div>}
         {/* QUICK ACTIONS */}
         <section className="flex flex-wrap justify-center gap-2.5" aria-label="Quick actions">
           {quickActions.filter((a) => !["Call", "WhatsApp"].includes(a.label)).map((a) => (
