@@ -21,7 +21,7 @@ import {
   Eye, Share2, Copy, Check, Linkedin, Twitter, Music, Ghost, Link2,
   CalendarDays, Sparkles,
 } from "lucide-react";
-import { jellyFontClasses } from "@/lib/jelly-fonts";
+import styles from "./Theme8Card.module.css";
 import { resolveBrandPalette } from "@/lib/brand";
 
 interface Theme8Business {
@@ -79,17 +79,19 @@ function JellyMascot({ color, size = 92 }: { color: string; size?: number }) {
   const [dragging, setDragging] = useState(false);
 
   const onDown = (e: React.PointerEvent) => {
+    if (!e.isPrimary || e.button !== 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     drag.current = { x: e.clientX, y: e.clientY, dx: offset.x, dy: offset.y };
-    setDragging(true);
-    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
   };
   const onMove = (e: React.PointerEvent) => {
-    if (!drag.current) return;
-    const clamp = (v: number) => Math.max(-46, Math.min(46, v));
-    setOffset({
-      x: clamp(drag.current.dx + e.clientX - drag.current.x),
-      y: clamp(drag.current.dy + e.clientY - drag.current.y),
-    });
+    if (!e.isPrimary || !drag.current) return;
+    const dx = e.clientX - drag.current.x;
+    const dy = e.clientY - drag.current.y;
+    const captured = e.currentTarget.hasPointerCapture(e.pointerId);
+    if (!captured && Math.abs(dx) < 5) return;
+    if (e.pointerType === "touch" && Math.abs(dy) > Math.abs(dx)) return;
+    if (!captured) e.currentTarget.setPointerCapture(e.pointerId);
+    setDragging(true);
+    setOffset({ x: Math.max(-32, Math.min(32, dx)), y: Math.max(-12, Math.min(12, dy)) });
   };
   const onUp = () => { drag.current = null; setDragging(false); setOffset({ x: 0, y: 0 }); };
 
@@ -109,6 +111,8 @@ function JellyMascot({ color, size = 92 }: { color: string; size?: number }) {
       onPointerMove={onMove}
       onPointerUp={onUp}
       onPointerCancel={onUp}
+      onLostPointerCapture={onUp}
+      onPointerLeave={() => { if (!dragging) onUp(); }}
     >
       <svg viewBox="0 0 120 120" className="t8-bob h-full w-full" aria-hidden="true">
         <ellipse cx="60" cy="108" rx="34" ry="7" fill="rgba(43,22,8,.18)" />
@@ -190,7 +194,12 @@ export default function Theme8Card({ business, viewCount }: { business: Theme8Bu
   }, [business.slug]);
 
   useEffect(() => {
-    const href = `${window.location.origin}/${business.slug}`;
+    const url = new URL(`/${business.slug}`, window.location.origin);
+    const currentSearch = new URLSearchParams(window.location.search);
+    if (business.slug.startsWith("demo-") && currentSearch.get("theme") === "theme8") {
+      url.searchParams.set("theme", "theme8");
+    }
+    const href = url.href;
     setCardUrl(href);
     const el = shareRef.current;
     if (!el) return;
@@ -320,96 +329,62 @@ export default function Theme8Card({ business, viewCount }: { business: Theme8Bu
   ].filter(Boolean) as [string, string][];
 
   return (
-    <main
-      className={`t8-root ${jellyFontClasses} min-h-screen overflow-x-hidden pb-24 text-[#2B1608]`}
-      style={{ ["--t8-accent" as string]: accent, fontFamily: "var(--font-jelly-body), ui-sans-serif, system-ui, sans-serif" }}
+    <div
+      className={`${styles.card} min-h-screen overflow-x-clip`}
+      style={{ ["--t8-accent" as string]: accent }}
     >
-      <style>{`
-        .t8-root { background: color-mix(in srgb, var(--t8-accent) 14%, #FFF8F1); }
-        .t8-display { font-family: var(--font-jelly-display), ui-rounded, system-ui, sans-serif; font-weight: 400; letter-spacing: .01em; }
-        .t8-hero { background: linear-gradient(160deg, color-mix(in srgb, var(--t8-accent) 62%, #FFFFFF), color-mix(in srgb, var(--t8-accent) 88%, #FFFFFF) 58%, var(--t8-accent)); }
-        .t8-accent-bg { background: var(--t8-accent); color: #fff; }
-        .t8-accent-text { color: color-mix(in srgb, var(--t8-accent) 78%, #2B1608); }
-        .t8-chip { background: color-mix(in srgb, var(--t8-accent) 16%, #FFFFFF); color: color-mix(in srgb, var(--t8-accent) 80%, #2B1608); }
-        .t8-card { background: #fff; border: 2px solid color-mix(in srgb, var(--t8-accent) 22%, #FFFFFF); border-radius: 28px; box-shadow: 0 10px 28px color-mix(in srgb, var(--t8-accent) 18%, transparent); }
-        .t8-pill { border-radius: 999px; }
-        .t8-root a:focus-visible,.t8-root button:focus-visible,.t8-root input:focus-visible,.t8-root textarea:focus-visible,.t8-root select:focus-visible { outline: 3px solid color-mix(in srgb, var(--t8-accent) 65%, #FFFFFF); outline-offset: 2px; }
-        .t8-root ::selection { background: var(--t8-accent); color: #fff; }
-        @media (prefers-reduced-motion: no-preference) {
-          .t8-bob { animation: t8-bob 2.6s ease-in-out infinite; transform-origin: 50% 92%; }
-          @keyframes t8-bob { 0%,100% { transform: translateY(0) scale(1,1); } 30% { transform: translateY(-7px) scale(.97,1.04); } 55% { transform: translateY(0) scale(1.05,.94); } 75% { transform: translateY(-3px) scale(.99,1.02); } }
-          .t8-hover { transition: transform .22s cubic-bezier(.34,1.6,.4,1), box-shadow .22s ease; }
-          .t8-hover:hover { transform: translateY(-3px) scale(1.01); }
-          .t8-hover:active { transform: scale(.97,.93); }
-        }
-      `}</style>
-
-      {/* HERO */}
-      <section className="t8-hero relative overflow-hidden rounded-b-[44px] px-5 pb-9 pt-6 text-white">
-        {business.coverPhoto && (
-          <div className="absolute inset-0 opacity-25">{image(business.coverPhoto, `${business.businessName} cover`)}</div>
-        )}
-        <div className="relative">
-          <div className="flex items-start justify-between gap-3">
-            {business.category ? (
-              <span className="t8-pill bg-white/25 px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-[.14em] backdrop-blur">
-                {business.category}
-              </span>
-            ) : <span />}
-            {business.showCardViews && (
-              <span className="t8-pill inline-flex items-center gap-1.5 bg-black/20 px-3 py-1.5 text-[11px] font-bold backdrop-blur">
-                <Eye className="h-3.5 w-3.5" /> {viewCount} views
-              </span>
+      <section className={styles.hero} aria-labelledby="t8-business-name">
+        <div className={styles.cover}>
+          {business.coverPhoto && image(business.coverPhoto, `${business.businessName} cover`)}
+        </div>
+        <div className={styles.identity}>
+          <div className={styles.identityTop}>
+            {business.logo ? (
+              <div className={styles.logo}>{image(business.logo, business.businessName, "object-contain")}</div>
+            ) : (
+              <div className={styles.logo} aria-hidden="true">{business.businessName.trim().charAt(0).toUpperCase()}</div>
             )}
-          </div>
-
-          <div className="mt-5 flex items-end justify-between gap-2">
-            <div className="min-w-0">
-              {business.logo ? (
-                <div className="relative mb-3 h-20 w-20 overflow-hidden rounded-[26px] border-4 border-white/80 bg-white shadow-xl">
-                  {image(business.logo, business.businessName)}
-                </div>
-              ) : null}
-              <h1 className="t8-display text-[34px] leading-[1.05] drop-shadow-sm">{business.businessName}</h1>
-              {(business.ownerName || business.designation) && (
-                <p className="mt-1.5 text-sm font-bold text-white/95">
-                  {[business.ownerName, business.designation].filter(Boolean).join(" · ")}
-                </p>
-              )}
-              {(business.address || business.businessHours) && (
-                <div className="mt-3 space-y-1 text-xs font-semibold text-white/90">
-                  {business.address && <p className="flex items-start gap-1.5"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />{business.address}</p>}
-                  {business.businessHours && <p className="flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 shrink-0" />{business.businessHours}{business.closingDay ? ` · Closed ${business.closingDay}` : ""}</p>}
-                </div>
-              )}
-            </div>
-            <div className="shrink-0 text-center">
-              <JellyMascot color="#FFFFFF" size={88} />
-              <p className="mt-0.5 text-[10px] font-extrabold uppercase tracking-[.16em] text-white/85">Drag to play</p>
+            <div className={styles.mascot}>
+              <JellyMascot color={accent} size={68} />
             </div>
           </div>
-
-          <div className="mt-6 grid grid-cols-2 gap-3">
-            {whatsappUrl && (
-              <a href={whatsappUrl} target="_blank" rel="noreferrer" onClick={() => track("whatsapp_click")}
-                className="t8-pill t8-hover flex min-h-12 items-center justify-center gap-2 bg-white px-4 text-sm font-extrabold text-[#2B1608] shadow-lg">
-                <MessageCircle className="h-4 w-4" /> WhatsApp
-              </a>
-            )}
-            {business.phone && (
-              <a href={`tel:${business.phone}`} onClick={() => track("call_click")}
-                className="t8-pill t8-hover flex min-h-12 items-center justify-center gap-2 bg-black/25 px-4 text-sm font-extrabold text-white backdrop-blur">
-                <Phone className="h-4 w-4" /> Call Now
-              </a>
-            )}
-          </div>
+          {(business.category || business.showCardViews) && (
+            <div className={styles.metadata}>
+              {business.category && <span>{business.category}</span>}
+              {business.showCardViews && <span><Eye size={13} aria-hidden="true" /> {viewCount} views</span>}
+            </div>
+          )}
+          <h1 id="t8-business-name">{business.businessName}</h1>
+          {(business.ownerName || business.designation) && (
+            <p className={styles.byline}>{[business.ownerName, business.designation].filter(Boolean).join(" · ")}</p>
+          )}
+          {(business.address || business.businessHours) && (
+            <div className={styles.details}>
+              {business.address && <p><MapPin size={16} aria-hidden="true" />{business.address}</p>}
+              {business.businessHours && <p><Clock size={16} aria-hidden="true" />{business.businessHours}{business.closingDay ? ` · Closed ${business.closingDay}` : ""}</p>}
+            </div>
+          )}
+          {(whatsappUrl || business.phone) && (
+            <div className={styles.actions}>
+              {whatsappUrl && (
+                <a className={styles.primary} href={whatsappUrl} target="_blank" rel="noreferrer" onClick={() => track("whatsapp_click")}>
+                  <MessageCircle size={18} aria-hidden="true" /> WhatsApp
+                </a>
+              )}
+              {business.phone && (
+                <a className={styles.secondary} href={`tel:${business.phone}`} onClick={() => track("call_click")}>
+                  <Phone size={17} aria-hidden="true" /> Call now
+                </a>
+              )}
+            </div>
+          )}
         </div>
       </section>
 
-      <div className="space-y-6 px-4 py-6">
+      <div className="space-y-7 px-4 py-6 sm:px-6">
         {/* QUICK ACTIONS */}
         <section className="flex flex-wrap justify-center gap-2.5" aria-label="Quick actions">
-          {quickActions.map((a) => (
+          {quickActions.filter((a) => !["Call", "WhatsApp"].includes(a.label)).map((a) => (
             <a key={a.label} href={a.href}
               {...(a.external ? { target: "_blank", rel: "noreferrer" } : {})}
               {...(a.download ? { download: true } : {})}
@@ -429,7 +404,7 @@ export default function Theme8Card({ business, viewCount }: { business: Theme8Bu
         {(aboutText || detailRows.length > 0) && (
           <section className="t8-card p-6">
             <p className="t8-accent-text text-[11px] font-extrabold uppercase tracking-[.22em]">About Us</p>
-            <h2 className="t8-display mt-1.5 text-[26px] leading-tight">Hello, nice to meet you!</h2>
+            <h2 className="t8-display mt-1.5 text-[26px] leading-tight">Get to know us</h2>
             {aboutText && (
               <>
                 <p className="mt-3 whitespace-pre-line text-sm leading-7 text-[#6B4A2F]">
@@ -587,14 +562,14 @@ export default function Theme8Card({ business, viewCount }: { business: Theme8Bu
             if (whatsappNumber) window.open(`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
             else if (business.email) window.location.href = `mailto:${business.email}?subject=${encodeURIComponent("Enquiry")}&body=${encodeURIComponent(text)}`;
           }}>
-            <input name="t8name" required placeholder="Your name" className="min-h-12 w-full rounded-[18px] border-2 border-[#2B1608]/10 bg-[#FFF8F1] px-4 text-sm font-semibold outline-none placeholder:text-[#6B4A2F]/70" />
-            <input name="t8phone" required type="tel" placeholder="Phone number" className="min-h-12 w-full rounded-[18px] border-2 border-[#2B1608]/10 bg-[#FFF8F1] px-4 text-sm font-semibold outline-none placeholder:text-[#6B4A2F]/70" />
-            <select name="t8service" defaultValue={services[0]?.title || services[0]?.name || "General enquiry"} className="min-h-12 w-full rounded-[18px] border-2 border-[#2B1608]/10 bg-[#FFF8F1] px-4 text-sm font-semibold outline-none">
+            <input name="t8name" autoComplete="name" aria-label="Your name" required placeholder="Your name" className="min-h-12 w-full rounded-[18px] border-2 border-[#2B1608]/10 bg-[#FFF8F1] px-4 text-base font-semibold outline-none placeholder:text-[#6B4A2F]/70" />
+            <input name="t8phone" autoComplete="tel" aria-label="Phone number" required type="tel" placeholder="Phone number" className="min-h-12 w-full rounded-[18px] border-2 border-[#2B1608]/10 bg-[#FFF8F1] px-4 text-base font-semibold outline-none placeholder:text-[#6B4A2F]/70" />
+            <select name="t8service" aria-label="Service" defaultValue={services[0]?.title || services[0]?.name || "General enquiry"} className="min-h-12 w-full rounded-[18px] border-2 border-[#2B1608]/10 bg-[#FFF8F1] px-4 text-base font-semibold outline-none">
               {services.length > 0
                 ? services.map((s, i) => <option key={i}>{s.title || s.name || `Service ${i + 1}`}</option>)
                 : <><option>General enquiry</option><option>Price enquiry</option><option>Booking</option></>}
             </select>
-            <textarea name="t8message" rows={3} placeholder="Anything else we should know?" className="w-full rounded-[18px] border-2 border-[#2B1608]/10 bg-[#FFF8F1] px-4 py-3 text-sm font-semibold outline-none placeholder:text-[#6B4A2F]/70" />
+            <textarea name="t8message" aria-label="Message" rows={3} placeholder="Anything else we should know?" className="w-full rounded-[18px] border-2 border-[#2B1608]/10 bg-[#FFF8F1] px-4 py-3 text-base font-semibold outline-none placeholder:text-[#6B4A2F]/70" />
             <button type="submit" className="t8-pill t8-hover t8-accent-bg flex min-h-12 w-full items-center justify-center gap-2 px-5 text-sm font-extrabold shadow-md">
               Send Enquiry <Send className="h-4 w-4" />
             </button>
@@ -633,7 +608,6 @@ export default function Theme8Card({ business, viewCount }: { business: Theme8Bu
 
         {/* FOOTER */}
         <footer className="px-2 pb-4 pt-2 text-center">
-          <div className="flex justify-center"><JellyMascot color={accent} size={64} /></div>
           <p className="t8-display mt-1 text-xl">{business.businessName}</p>
           <p className="mt-1 text-[11px] font-extrabold uppercase tracking-[.2em] text-[#6B4A2F]">
             {business.category || "Digital Business Card"}
@@ -656,7 +630,7 @@ export default function Theme8Card({ business, viewCount }: { business: Theme8Bu
       </div>
 
       {/* STICKY MOBILE ACTION BAR */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 mx-auto grid max-w-[430px] grid-cols-4 gap-1 border-t-2 border-white/70 bg-white/90 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur" aria-label="Quick actions">
+      <nav className="fixed inset-x-0 bottom-0 z-40 mx-auto grid max-w-[560px] auto-cols-fr grid-flow-col gap-1 border-t-2 border-white/70 bg-white/90 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur" aria-label="Quick actions">
         {business.phone && <a href={`tel:${business.phone}`} onClick={() => track("call_click")} className="t8-hover flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[18px] text-[10px] font-extrabold"><Phone className="t8-accent-text h-4 w-4" />Call</a>}
         {whatsappUrl && <a href={whatsappUrl} target="_blank" rel="noreferrer" onClick={() => track("whatsapp_click")} className="t8-hover t8-accent-bg flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[18px] text-[10px] font-extrabold shadow-md"><MessageCircle className="h-4 w-4" />WhatsApp</a>}
         <a href="#enquiry" className="t8-hover flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[18px] text-[10px] font-extrabold"><CalendarDays className="t8-accent-text h-4 w-4" />Enquiry</a>
@@ -679,6 +653,6 @@ export default function Theme8Card({ business, viewCount }: { business: Theme8Bu
           </p>
         </div>
       )}
-    </main>
+    </div>
   );
 }

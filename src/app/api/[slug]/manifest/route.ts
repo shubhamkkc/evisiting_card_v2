@@ -22,7 +22,7 @@ export async function GET(
   const isTheme7 = business.theme === "theme7";
   const isTheme8 = business.theme === "theme8";
   const brand = resolveBrandPalette(business);
-  const backgroundColor = isTheme6 ? brand.pageBackground : isTheme7 ? "#11100F" : isTheme8 ? "#FFF3E8" : "#ffffff";
+  const backgroundColor = isTheme6 ? brand.pageBackground : isTheme7 ? "#11100F" : isTheme8 ? "#F4F2EC" : "#ffffff";
   const themeColor = isTheme6 ? brand.dark : isTheme7 ? "#11100F" : isTheme8 ? (business.themeColor && business.themeColor !== "#0ea5e9" ? business.themeColor : "#FF7A00") : business.themeColor || "#0ea5e9";
 
   // PWA icons: serve the logo through the image optimiser at the exact
