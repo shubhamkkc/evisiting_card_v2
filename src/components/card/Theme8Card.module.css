@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Figtree:wght@400;500;600;700;800&display=swap');
 .card {
   --t8-ink: #25231e;
   --t8-muted: #625a4b;
@@ -69,4 +70,39 @@
   .card :global(.t8-hover) { transition: transform .18s ease; }
   .card :global(.t8-hover:active) { transform: scale(.97); }
   @keyframes bob { 0%, 100% { transform: none; } 40% { transform: translateY(-5px) scale(.98, 1.04); } 70% { transform: scale(1.05, .96); } }
+}
+
+
+/* Jellico-inspired visual direction, isolated to this theme. */
+.card {
+  --t8-ink: color-mix(in srgb, var(--t8-accent) 20%, #20101a);
+  --t8-muted: color-mix(in srgb, var(--t8-accent) 12%, #55454c);
+  --t8-paper: color-mix(in srgb, var(--t8-accent) 7%, #fff);
+  --t8-strong: color-mix(in srgb, var(--t8-accent) 45%, #160d19);
+  font-family: Figtree, system-ui, sans-serif;
+  background: var(--t8-paper);
+}
+.hero { padding: 16px 16px 0; }
+.cover { aspect-ratio: 16 / 9; border-radius: 32px; display: grid; place-items: center; isolation: isolate; background: radial-gradient(ellipse at 28% 20%, #fff9, transparent 65%), color-mix(in srgb, var(--t8-accent) 45%, white); }
+.coverWord { font: 400 clamp(35px, 12vw, 75px)/.95 'Bagel Fat One', system-ui, sans-serif; text-transform: uppercase; color: #fff9; text-align: center; max-width: 95%; overflow-wrap: anywhere; filter: blur(1px); }
+.identity { margin: -25px 7px 0; padding: 0 19px 24px; border-radius: 30px; border: 1px solid #fff; background: color-mix(in srgb, var(--t8-paper) 38%, white); box-shadow: 0 14px 40px color-mix(in srgb,var(--t8-accent) 12%,transparent); }
+.identityTop { align-items: flex-end; min-height: 56px; }
+.logo { width: 78px; height: 78px; border-radius: 26px; margin-top: -23px; }
+.mascot { margin: -75px -5px -5px 0; z-index: 1; }
+.metadata { margin: 9px 0; }
+.metadata span { background: color-mix(in srgb,var(--t8-accent) 10%,white); padding: 5px 10px; border-radius: 999px; }
+.identity h1 { font: 400 clamp(32px, 9vw, 49px)/1.02 'Bagel Fat One', Figtree, system-ui,sans-serif; letter-spacing: -.025em; text-wrap: balance; }
+.actions a { border-radius: 999px; min-height: 51px; }
+.primary { background: var(--t8-strong); box-shadow: 0 5px 0 color-mix(in srgb,var(--t8-strong) 85%,black); }
+.secondary { background: color-mix(in srgb,var(--t8-accent) 12%,white); }
+.card :global(.t8-display) { font-family: 'Bagel Fat One', Figtree, system-ui,sans-serif; font-weight: 400; letter-spacing: -.02em; }
+.card :global(.t8-card) { border-radius: 30px; border-color: color-mix(in srgb,var(--t8-accent) 12%,white); box-shadow: 0 6px 22px color-mix(in srgb,var(--t8-accent) 7%,transparent); }
+.card :global(.t8-chip) { background: color-mix(in srgb,var(--t8-accent) 9%,white); border-color: color-mix(in srgb,var(--t8-accent) 16%,white); }
+.card :global(.t8-pill) { border-radius: 999px; }
+.card :global(.t8-hero) { background: var(--t8-strong); }
+.card :global(.text-\[\#6B4A2F\]) { color: var(--t8-muted); }
+.card :global(.bg-\[\#FFF8F1\]) { background: var(--t8-paper); }
+@media (prefers-reduced-motion: no-preference) {
+  .card :global(.t8-bob) { animation: jellyFloat 4s ease-in-out infinite; }
+  @keyframes jellyFloat { 0%,100% { transform: translateY(0) scale(1); } 45% { transform: translateY(-8px) scale(.98,1.035); } 65% { transform: translateY(-3px) scale(1.035,.98); } }
 }
