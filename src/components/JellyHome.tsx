@@ -12,7 +12,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import Link from "next/link";
 import {
   ArrowRight, QrCode, Share2, Smartphone, CheckCircle2, Palette,
-  MessageCircle, Star, BadgePercent, ChevronLeft, ChevronRight, Volume2, VolumeX, Pause, Play,
+  MessageCircle, Star, BadgePercent, ChevronLeft, ChevronRight, Volume2, VolumeX, Pause, Play, Merge,
 } from "lucide-react";
 import AutoScrollingIframe from "@/components/AutoScrollingIframe";
 import { JellyGL, type GLEntity } from "@/components/jelly-gl";
@@ -1295,17 +1295,11 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
 
           <div id="jelly-stage-hero" className="relative h-[38svh] w-full">
             {pieceInfo.length > 0 && (
-              <div className="absolute top-1 right-1 z-[46] flex max-w-[46%] flex-wrap items-center justify-end gap-2" style={{ pointerEvents: "auto" }}>
-                <span className="rounded-full px-3 py-1 text-xs font-extrabold text-white" style={{ background: "var(--deep)" }}>
-                  {pieceInfo.length} of 6 pieces out
-                </span>
-                {pieceInfo.map((p, i) => (
-                  <button key={p.id} onClick={() => setSelected(i)}
-                    className={`jelly-pill px-3 py-1 text-xs capitalize shadow ${selected === i ? "text-white" : "bg-white/85"}`}
-                    style={selected === i ? { background: "var(--deep)" } : undefined}>{p.label}</button>
-                ))}
-                <button onClick={merge} className="jelly-pill px-4 py-1.5 text-xs text-white shadow" style={{ background: "var(--accent)" }}>Merge</button>
-              </div>
+              <button onClick={merge} aria-label="Merge pieces back"
+                className="jelly-pill absolute top-1 right-1 z-[46] flex size-10 items-center justify-center text-white shadow"
+                style={{ background: "var(--accent)", pointerEvents: "auto" }}>
+                <Merge className="h-[18px] w-[18px]" />
+              </button>
             )}
           </div>
 
