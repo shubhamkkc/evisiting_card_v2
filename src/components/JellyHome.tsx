@@ -802,9 +802,9 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       /* Fake thickness: thin top-left nearly clear pale, thick centre
          saturated, dark bottom rim grounds the body. */
       const grad = ctx.createLinearGradient(-R * 0.5, -R, R * 0.25, R);
-      grad.addColorStop(0, css(mix(shape.body, [255, 255, 255], 0.62), 0.80));
-      grad.addColorStop(0.38, css(mix(shape.body, [255, 255, 255], 0.16), 0.90));
-      grad.addColorStop(0.72, css(shape.body, 0.95));
+      grad.addColorStop(0, css(mix(shape.body, [255, 255, 255], 0.30), 0.94));
+      grad.addColorStop(0.38, css(mix(shape.body, [255, 255, 255], 0.08), 0.97));
+      grad.addColorStop(0.72, css(shape.body, 0.99));
       grad.addColorStop(1, css(mix(shape.body, [0, 0, 0], 0.30), 0.97));
       ctx.fillStyle = grad; ctx.fill(path);
 
@@ -818,11 +818,11 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         ctx.scale(-1.1, 1.1); ctx.rotate(-opts.word.rot);
         ctx.font = `${opts.word.size}px ${s.displayFont}`;
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillStyle = css(mix(shape.body, [0, 0, 0], 0.55), 0.42);
+        ctx.fillStyle = css(mix(shape.body, [0, 0, 0], 0.55), 0.18);
         ctx.fillText(opts.word.text, 0, 0);
         ctx.restore();
         const thick = ctx.createRadialGradient(0, 0, R * 0.1, 0, 0, R * 1.05);
-        thick.addColorStop(0, css(shape.body, 0.62));
+        thick.addColorStop(0, css(shape.body, 0.78));
         thick.addColorStop(0.62, css(shape.body, 0.30));
         thick.addColorStop(1, css(shape.body, 0.04));
         ctx.fillStyle = thick; ctx.fillRect(-R * 1.4, -R * 1.4, R * 2.8, R * 2.8);
@@ -1027,7 +1027,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       /* Fade while travelling between sections so it never sits over
          headings/copy mid-scroll; full opacity at every stop. */
       const transitAlpha = A.id === B.id ? 1
-        : 1 - 0.72 * Math.sin(Math.PI * clamp01((bt - 0.15) / 0.70));
+        : 1 - 0.97 * Math.sin(Math.PI * clamp01((bt - 0.05) / 0.80));
       const tr = Math.min(L(A.rVw, B.rVw) * phoneScale * w, desk ? 105 : 160, h * (desk ? 0.18 : 0.27)) * (1 - 0.045 * s.pieces.length);
       const trot = L(A.rot, B.rot);
       const sideOp = L(A.side, B.side), splitT = L(A.split, B.split);
@@ -1140,9 +1140,9 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         s.wordY += (wordTargetY - s.wordY) * wk;
         const fit = (w * 0.94) / Math.max(1, wText.length * 0.60);
         s.wordSize += (Math.min(L(A.wordSize, B.wordSize) * phoneScale * w, desk ? 93 : 140, fit) - s.wordSize) * wk;
-        wordEl.style.color = css(mix(s.body, [0, 0, 0], 0.55), 0.78);
+        wordEl.style.color = css(mix(s.body, [0, 0, 0], 0.55), 0.65);
         const wordDip = s.trans && transK !== null ? 0.55 + 0.45 * Math.abs(2 * transK - 1) : 1;
-        s.wordOp += (L(A.wordOp, B.wordOp) * wordDip * transitAlpha - s.wordOp) * wk;
+        s.wordOp += (L(A.wordOp, B.wordOp) * wordDip * transitAlpha * transitAlpha - s.wordOp) * wk;
         s.wordRot = morphEnv * 0.06 * s.morphDir; // word arcs during morph, settles straight
         wordEl.style.transform = `translate(-50%,-50%) translate(${s.wordX}px,${s.wordY}px) rotate(${s.wordRot}rad)`;
         wordEl.style.fontSize = `${s.wordSize}px`;
@@ -1185,7 +1185,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
             : (off < 0 ? 0.01 : 0.99);
           const ar = deskCar ? (Math.abs(off) === 1 ? 0.66 : 0.48) : 0.62;
           drawBlob(w * ax, cy + (Math.abs(off) === 2 ? s.r * 0.18 : 0), s.r * ar, sh, radii,
-            { alpha: sideOp * (Math.abs(off) === 2 ? 0.85 : 1), happy: 0.2, blink: blinkFor(off * 1.3), featureScale: 1, rot: off * -0.06 });
+            { alpha: sideOp * transitAlpha * (Math.abs(off) === 2 ? 0.85 : 1), happy: 0.2, blink: blinkFor(off * 1.3), featureScale: 1, rot: off * -0.06 });
         });
       }
 
@@ -1199,7 +1199,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
           const radii = new Float32Array(N);
           for (let v = 0; v < N; v++) radii[v] = sh.profile((v / N) * TAU);
           drawBlob(mx, my, s.r * 0.44 * splitT, sh, radii,
-            { alpha: splitT, happy: splitT, blink: s.blink, featureScale: splitT, rot: (idx - 2.5) * 0.09 });
+            { alpha: splitT * transitAlpha, happy: splitT, blink: s.blink, featureScale: splitT, rot: (idx - 2.5) * 0.09 });
           ctx.save();
           ctx.font = `800 ${Math.max(12, s.r * 0.16)}px ${s.bodyFont}`;
           ctx.textAlign = "center"; ctx.globalAlpha = splitT;
@@ -1512,7 +1512,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
 
       {/* frosted pill nav */}
       <nav className={`jelly-nav-shell jelly-nav ${phase >= 3 ? "on" : ""} fixed inset-x-3 top-3 z-50 mx-auto flex max-w-4xl items-center justify-between gap-2 rounded-full py-2 pr-2 pl-3 sm:inset-x-6 sm:gap-3 sm:pl-4`}>
-        <div className={`jelly-nav-inner ${phase >= 4 ? "on" : ""} flex items-center gap-2.5 leading-none`}>
+        <div className={`jelly-nav-inner ${phase >= 4 ? "on" : ""} flex min-w-0 shrink items-center gap-2.5 leading-none`}>
           <span className="jelly-logo-blob" aria-hidden="true">
             <span className="jelly-logo-eye jelly-logo-eye-l" /><span className="jelly-logo-eye jelly-logo-eye-r" />
             <span className="jelly-logo-blush jelly-logo-blush-l" /><span className="jelly-logo-blush jelly-logo-blush-r" />
@@ -1525,26 +1525,26 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
             <span className="mt-0.5 hidden text-[9px] font-extrabold tracking-[0.25em] uppercase opacity-50 sm:block">By GrowX Digitech</span>
           </span>
         </div>
-        <div className={`jelly-nav-inner ${phase >= 4 ? "on" : ""} flex items-center gap-1.5 sm:gap-3`}>
+        <div className={`jelly-nav-inner ${phase >= 4 ? "on" : ""} flex shrink-0 items-center gap-1.5 sm:gap-3`}>
           <button onClick={() => setPaused((p) => !p)} aria-label={paused ? "Play auto-change" : "Pause auto-change"}
-            className="jelly-pill jelly-nav-btn flex size-11 items-center justify-center">
+            className="jelly-pill jelly-nav-btn flex size-11 shrink-0 items-center justify-center">
             {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
           </button>
           <button onClick={() => setSound((v) => !v)} aria-label={sound ? "Mute sounds" : "Enable sounds"}
-            className="jelly-pill jelly-nav-btn flex size-11 items-center justify-center">
+            className="jelly-pill jelly-nav-btn flex size-11 shrink-0 items-center justify-center">
             {sound ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
           </button>
           <span className="jelly-nav-links hidden lg:flex">
-            <Link href="#features" className="jelly-nav-link jelly-display px-3 py-2 text-sm">Features</Link>
-            <Link href="#demos" className="jelly-nav-link jelly-display px-3 py-2 text-sm">Demos</Link>
-            <Link href="#pricing" className="jelly-nav-link jelly-display px-3 py-2 text-sm">Pricing</Link>
-            <Link href="#faq" className="jelly-nav-link jelly-display px-3 py-2 text-sm">FAQ</Link>
-            <Link href="/login" className="jelly-nav-link jelly-display px-3 py-2 text-sm">Login</Link>
+            <Link href="#features" className="jelly-nav-link jelly-display px-2.5 py-2 text-sm">Features</Link>
+            <Link href="#demos" className="jelly-nav-link jelly-display px-2.5 py-2 text-sm">Demos</Link>
+            <Link href="#pricing" className="jelly-nav-link jelly-display px-2.5 py-2 text-sm">Pricing</Link>
+            <Link href="#faq" className="jelly-nav-link jelly-display px-2.5 py-2 text-sm">FAQ</Link>
+            <Link href="/login" className="jelly-nav-link jelly-display px-2.5 py-2 text-sm">Login</Link>
           </span>
-          <Link href="/signup" className={`${pill} hidden px-5 py-2.5 text-sm whitespace-nowrap text-white lg:inline-block`} style={{ background: "var(--deep)" }}>Create Free Card</Link>
+          <Link href="/signup" className="jelly-pill hidden shrink-0 px-4 py-2.5 text-sm whitespace-nowrap text-white uppercase shadow-xl lg:inline-block" style={{ background: "var(--deep)" }}>Create Free Card</Link>
           <button type="button" onClick={() => setMenuOpen((v) => !v)} aria-expanded={menuOpen} aria-controls="jelly-mobile-menu" aria-label={menuOpen ? "Close menu" : "Open menu"}
             onKeyDown={(e) => { if (e.key === "Escape") setMenuOpen(false); }}
-            className="jelly-pill jelly-nav-btn flex size-11 items-center justify-center lg:hidden">
+            className="jelly-pill jelly-nav-btn flex size-11 shrink-0 items-center justify-center lg:hidden">
             {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
@@ -1625,7 +1625,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         </section>
 
         {/* 2 — PROFESSIONS CAROUSEL */}
-        <section id="jelly-carousel" className="relative flex flex-col items-center justify-center overflow-hidden pt-20 pb-10"
+        <section id="jelly-carousel" className="relative flex scroll-mt-28 flex-col items-center justify-center overflow-hidden pt-28 pb-10"
           onTouchStart={onCarouselTouchStart} onTouchEnd={onCarouselTouchEnd}>
           {sectionHead("Made for every profession", "Designed around your work", "Services, gallery, prices and booking — arranged for the way your customers buy.")}
           <div id="jelly-stage-carousel" className="relative h-[27svh] w-full md:h-[20svh]">
@@ -1646,7 +1646,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
             </div>
             <button onClick={() => moveCarousel(1)} aria-label="Next profession" className="jelly-pill flex size-11 items-center justify-center bg-white/85 shadow"><ChevronRight /></button>
           </div>
-          <div className="relative z-30 mx-auto mt-10 w-full max-w-4xl px-4">
+          <div className="relative z-30 mx-auto mt-14 w-full max-w-4xl scroll-mt-28 px-4">
             <div role="tablist" aria-label="Profession examples" className="flex flex-wrap justify-center gap-2"
               onKeyDown={(e) => {
                 if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;

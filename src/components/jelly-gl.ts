@@ -444,7 +444,7 @@ void main(){
 
     // saturated coloured ground glow beneath the body (theme colour)
     vec2 gp = vec2(dxy.x / (R * 1.25), (dxy.y - R * 1.12) / (R * 0.30));
-    float glow = smoothstep(1.0, 0.0, length(gp)) * 0.42 * ent.w;
+    float glow = smoothstep(1.0, 0.0, length(gp)) * 0.55 * ent.w;
     outCol.rgb = mix(outCol.rgb, base, glow * (1.0 - outCol.a));
     outCol.a = max(outCol.a, glow);
     float halo = smoothstep(R * 1.55, R * 0.4, length(dxy)) * 0.12 * ent.w;
@@ -463,12 +463,12 @@ void main(){
     vec2 refrOff = nrm * R * 0.34 * (1.0 - thickCurve * 0.75)
                  + vec2(-2.0 * (px.x - uWordBox.x), 0.0) * 0.16 * (1.0 - thickCurve);
     vec4 wordRefr = wordSample(px, refrOff);
-    float refrAmt = wordRefr.a * (0.52 - thickCurve * 0.38);
+    float refrAmt = wordRefr.a * (0.22 - thickCurve * 0.18);
 
     // Beer-Lambert style absorption: pale thin edges, saturated centre,
     // dark bottom rim grounds the body
-    vec3 pale = mix(base, vec3(1.0), 0.42);
-    vec3 col = mix(pale, base, 0.38 + thickCurve * 0.62);
+    vec3 pale = mix(base, vec3(1.0), 0.22);
+    vec3 col = mix(pale, base, 0.55 + thickCurve * 0.45);
     col = mix(col, base * 0.62, smoothstep(0.25, 1.0, q.y / R) * 0.55);
     col = mix(col, mix(base, vec3(1.0), 0.30), smoothstep(0.2, -0.9, q.y / R) * 0.35);
     // refracted word darkens/tints through the gel
@@ -508,7 +508,7 @@ void main(){
     float dash = smoothstep(1.2, -1.2, sdRoundBox(q - vec2(0.0, -R * 0.88), vec2(R * 0.09, R * 0.023), R * 0.02));
     col = mix(col, vec3(1.0), dash * 0.7);
 
-    vec4 layer = vec4(col, bodyA * mix(0.80, 1.0, thickCurve)); // edge transparency
+    vec4 layer = vec4(col, bodyA * mix(0.92, 1.0, thickCurve)); // near-opaque settled body, translucent rim only
 
     // ---- feature (drawn in local space, scaled by featureScale) ----
     float fid = uFeat[i].x;
