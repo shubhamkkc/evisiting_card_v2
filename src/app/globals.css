@@ -134,10 +134,11 @@ body {
 }
 .jelly-pill::after {
   /* dash highlights, top-centre and bottom-centre */
-  content: ""; position: absolute; left: 50%; top: 3px; width: 34px; height: 3px;
-  border-radius: 999px; transform: translateX(-50%);
-  background: rgba(255,255,255,.8);
-  box-shadow: 0 calc(100% + 0px) 0 rgba(255,255,255,0), 0 0 0 rgba(255,255,255,0);
+  content: ""; position: absolute; inset: 3px;
+  border-radius: 999px;
+  background:
+    linear-gradient(rgba(255,255,255,.85), rgba(255,255,255,.85)) top center / 34px 3px no-repeat,
+    linear-gradient(rgba(255,255,255,.45), rgba(255,255,255,.45)) bottom center / 34px 3px no-repeat;
   pointer-events: none;
 }
 .jelly-pill:hover { transform: scale(1.03, .99); }
@@ -171,6 +172,84 @@ body {
   transition: background-color .5s ease;
 }
 .jelly-home nav { transition: background-color .5s ease, border-color .5s ease; }
+
+/* Jelly navbar: frosted glass pill, same substance as the character.
+   Theme tint follows --accent (updated per profession) over ~0.5s. */
+.jelly-nav {
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, rgba(255,255,255,.75));
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.12) 45%, rgba(255,255,255,.28)),
+    color-mix(in srgb, var(--accent) 16%, rgba(255,255,255,.58));
+  backdrop-filter: blur(18px) saturate(1.5);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  box-shadow:
+    inset 0 2px 3px rgba(255,255,255,.8),
+    inset 0 -4px 7px color-mix(in srgb, var(--accent) 22%, transparent),
+    0 18px 40px -18px rgba(59,29,8,.45);
+  transition: opacity .45s ease, transform .8s var(--spring),
+    background-color .5s ease, border-color .5s ease, box-shadow .5s ease;
+}
+.jelly-nav::before {
+  /* specular arc, top-left */
+  content: ""; position: absolute; left: 4%; top: 6%; width: 38%; height: 46%;
+  border-radius: 999px; transform: rotate(-7deg); pointer-events: none;
+  background: linear-gradient(rgba(255,255,255,.75), rgba(255,255,255,0));
+}
+.jelly-nav::after {
+  /* dash highlights, top-centre and bottom-centre */
+  content: ""; position: absolute; inset: 3px; border-radius: 999px; pointer-events: none;
+  background:
+    linear-gradient(rgba(255,255,255,.9), rgba(255,255,255,.9)) top center / 44px 3px no-repeat,
+    linear-gradient(rgba(255,255,255,.5), rgba(255,255,255,.5)) bottom center / 44px 3px no-repeat;
+}
+.jelly-nav > * { position: relative; z-index: 1; }
+.jelly-nav-btn, .jelly-nav-link {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,.25)),
+    color-mix(in srgb, var(--accent) 20%, rgba(255,255,255,.72));
+  transition: transform .45s var(--spring), background-color .5s ease, filter .3s ease;
+}
+.jelly-nav-btn:hover, .jelly-nav-link:hover { transform: translateY(-1px) scale(1.06, .97); }
+.jelly-nav-btn:active, .jelly-nav-link:active { transform: scale(.92, .96); }
+
+/* Cute jelly logo blob: colour morphs with the theme */
+.jelly-logo-blob {
+  position: relative; flex: none; width: 34px; height: 30px;
+  border-radius: 50% 50% 46% 54% / 56% 56% 44% 44%;
+  background:
+    radial-gradient(circle at 32% 24%, rgba(255,255,255,.95) 0 12%, rgba(255,255,255,0) 34%),
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 62%, white), var(--accent) 58%,
+      color-mix(in srgb, var(--accent) 72%, black));
+  box-shadow:
+    inset 0 -4px 6px rgba(0,0,0,.18),
+    inset 0 3px 4px rgba(255,255,255,.65),
+    0 6px 14px -6px color-mix(in srgb, var(--accent) 75%, transparent);
+  transition: background-color .5s ease, box-shadow .5s ease;
+  animation: jelly-logo-breathe 3.4s ease-in-out infinite;
+}
+@keyframes jelly-logo-breathe {
+  0%, 100% { transform: scale(1.06, .94); }
+  50% { transform: scale(1.0, 1.03) translateY(-1px); }
+}
+.jelly-logo-eye {
+  position: absolute; top: 40%; width: 4.5px; height: 7px; border-radius: 999px;
+  background: #241105;
+}
+.jelly-logo-eye::after {
+  content: ""; position: absolute; left: 1px; top: 1px; width: 1.8px; height: 1.8px;
+  border-radius: 2px; background: #fff;
+}
+.jelly-logo-eye-l { left: 34%; } .jelly-logo-eye-r { right: 34%; }
+.jelly-logo-blush {
+  position: absolute; top: 58%; width: 7px; height: 4px; border-radius: 999px;
+  background: radial-gradient(closest-side, rgba(255,90,140,.75), rgba(255,90,140,0));
+}
+.jelly-logo-blush-l { left: 12%; } .jelly-logo-blush-r { right: 12%; }
+.jelly-logo-smile {
+  position: absolute; left: 50%; top: 56%; width: 8px; height: 5px;
+  border-bottom: 2px solid #241105; border-radius: 0 0 999px 999px;
+  transform: translateX(-50%);
+}
 .jelly-capsule { position: relative; overflow: hidden; }
 .jelly-capsule::before {
   content: ""; position: absolute; left: 4%; top: 5%; width: 36%; height: 40%;
