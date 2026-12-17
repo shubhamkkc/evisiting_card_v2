@@ -622,3 +622,15 @@ body {
   .jelly-owner *, .jelly-owner *::before, .jelly-owner *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
   .jelly-owner-logo-blob { animation: none; }
 }
+
+/* Production UI quality: focus, tap targets, reduced motion, no h-scroll */
+html, body { overflow-x: clip; }
+.jelly-home a, .jelly-home button { min-height: 44px; }
+.jelly-home :focus-visible { outline: 3px solid var(--deep, #2A1503); outline-offset: 3px; border-radius: 999px; }
+.jelly-home img { max-width: 100%; height: auto; }
+@media (prefers-reduced-motion: reduce) {
+  .jelly-home *, .jelly-home *::before, .jelly-home *::after {
+    animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important; scroll-behavior: auto !important;
+  }
+}
