@@ -220,7 +220,7 @@ const APPROVALS = [
 ];
 const FAQS = [
   { q: "What exactly is a GrowX Digital Card?", a: "A single link — card.growxdigitech.com/your-business — that holds your phone number, WhatsApp, services, photo gallery and Google Review link. Share it in your Instagram bio, on WhatsApp, or as a QR code at your counter." },
-  { q: "What is the difference between Free and Paid?", a: "Free includes Theme 1, one service, two gallery photos and two social links. Paid, at \u20b9499/year, unlocks all 7+ themes, up to 10 services, 30 gallery photos, unlimited links, a cover photo, the Google Review widget and a customer enquiry form." },
+  { q: "What is the difference between Free and Paid?", a: "Free includes Theme 1, one service, two gallery photos and two social links. Paid, at \u20b9499/year, unlocks all 8+ themes, up to 10 services, 30 gallery photos, unlimited links, a cover photo, the Google Review widget and a customer enquiry form." },
   { q: "How long does it take to set up?", a: "A free card takes minutes to create yourself. With Paid, we build it for you: send us your logo, your card colours are generated from it, and we set up your WhatsApp button and links — ready within 24 hours." },
   { q: "How do I pay?", a: "Message us on WhatsApp and review your card preview first. If you like it, pay \u20b9499 for the year. Outside India it is $9/year — the same card, the same features." },
   { q: "Can it replace my paper business card?", a: "Paper cards get lost; a link never does. Place the QR code at your counter or print it on a physical card — one scan opens your entire business." },
@@ -1779,7 +1779,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
             ))}
           </div>
           <dl className="relative z-30 mx-auto mt-12 grid max-w-4xl grid-cols-2 gap-4 text-center lg:grid-cols-4">
-            {[["18", "professions covered"], ["7+", "themes on Paid"], ["30", "gallery photos on Paid"], ["₹499/year", "one price, no monthly bill"]].map(([n, l]) => (
+            {[["18", "professions covered"], ["8+", "themes on Paid"], ["30", "gallery photos on Paid"], ["₹499/year", "one price, no monthly bill"]].map(([n, l]) => (
               <div key={l} className="jelly-card rounded-[1.8rem] px-4 py-5">
                 <dt className="sr-only">{l}</dt>
                 <dd className="jelly-display text-3xl">{n}</dd>
@@ -1884,7 +1884,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
               <div className="jelly-display mb-8 text-5xl">{currency === "INR" ? <><span className="jelly-rupee">₹</span>499</> : "$9"}<span className="text-lg text-white/60">/year</span></div>
               <p className="mb-8 -mt-4 text-sm font-semibold text-white/60">{currency === "INR" ? "Outside India: $9/year" : "In India: ₹499/year"} — same card, same features. Start free, upgrade after your preview.</p>
               <ul className="mb-8 flex-1 space-y-4">
-                {["All themes (7+) — including any new theme we launch in future", "Product & Services Catalog (up to 10 services)", "Image Gallery (up to 30 images)", "Social Media Links (unlimited)", "Cover Photo", "Google Review Widget", "Customer Enquiry Form", "NFC Card Integration"].map((c) => (
+                {["All themes (8+) — including any new theme we launch in future", "Product & Services Catalog (up to 10 services)", "Image Gallery (up to 30 images)", "Social Media Links (unlimited)", "Cover Photo", "Google Review Widget", "Customer Enquiry Form", "NFC Card Integration"].map((c) => (
                   <li key={c} className="flex items-start gap-3 font-semibold text-white/90">
                     <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#C2EF4E]" /><span>{c}</span>
                   </li>

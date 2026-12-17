@@ -451,7 +451,7 @@ export default function BusinessForm({ initialData }: { initialData?: any }) {
              <label className="block text-sm font-medium text-gray-700 mb-1">Plan (free-tier limits)</label>
              <select className="block w-full rounded-lg border-gray-300 px-4 py-2 border bg-white focus:ring-2 focus:ring-blue-500" value={formData.plan || "free"} onChange={e => setFormData({...formData, plan: e.target.value})}>
                <option value="free">Free — Theme 1 only, 1 service, 2 gallery, 2 links, no cover / review widget</option>
-               <option value="paid">Paid (₹499/year) — all themes (7+), 10 services, 30 gallery, unlimited links</option>
+               <option value="paid">Paid (₹499/year) — all themes (8+), 10 services, 30 gallery, unlimited links</option>
              </select>
              <p className="mt-1 text-xs text-gray-500">Only an admin can change the plan — owners cannot upgrade themselves. Set Paid after payment is received.</p>
           </div>
@@ -465,6 +465,7 @@ export default function BusinessForm({ initialData }: { initialData?: any }) {
                <option value="theme5">✨ Fluid Rainbow (Theme 5)</option>
                <option value="theme6">🔗 Linktree Style (Theme 6)</option>
                <option value="theme7">📸 Wedding Photographer (Theme 7)</option>
+               <option value="theme8">🫧 Jelly (Theme 8)</option>
              </select>
           </div>
           <div>

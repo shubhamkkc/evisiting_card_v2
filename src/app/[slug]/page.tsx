@@ -16,6 +16,7 @@ const getBusiness = cache(async (slug: string) => {
 
 interface Props {
   params: Promise<{ slug: string }>;
+  searchParams?: Promise<{ theme?: string }>;
 }
 
 // ─── Category → Schema.org @type mapping ──────────────────────────────────────
@@ -210,8 +211,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 // ─── Page Component ───────────────────────────────────────────────────────────
 
-export default async function CardPage({ params }: Props) {
+export default async function CardPage({ params, searchParams }: Props) {
   const { slug } = await params;
+  const { theme: themeParam } = (await searchParams) ?? {};
+  // Theme preview override for demo cards only (e.g. /demo-dentist?theme=theme8):
+  // lets a new theme be previewed with real demo data without changing any
+  // DB row. Real customer cards ignore the parameter entirely.
+  const previewTheme =
+    slug.startsWith("demo-") && themeParam === "theme8" ? "theme8" : null;
 
   const business = await getBusiness(slug);
 
@@ -306,15 +313,15 @@ export default async function CardPage({ params }: Props) {
     // and 7 have no bottom nav, so they get no dead space at the bottom.
     // Theme 7 is a full-width portfolio layout, so it also drops the 430px
     // card column and the gray backdrop.
-    <div className={`min-h-screen flex justify-center ${business.theme === "theme7" ? "bg-[#11100F]" : "bg-gray-100"} ${business.theme === "theme6" || business.theme === "theme7" ? "" : "pb-20"}`}>
+    <div className={`min-h-screen flex justify-center ${(previewTheme ?? business.theme) === "theme7" ? "bg-[#11100F]" : (previewTheme ?? business.theme) === "theme8" ? "bg-[#FFF3E8]" : "bg-gray-100"} ${["theme6", "theme7", "theme8"].includes(previewTheme ?? business.theme) ? "" : "pb-20"}`}>
       {/* JSON-LD LocalBusiness Schema */}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      <main className={business.theme === "theme7" ? "w-full min-h-screen relative overflow-hidden" : "w-full max-w-[430px] bg-white min-h-screen relative shadow-2xl overflow-hidden"}>
-        <BusinessCard business={business as any} />
+      <main className={business.theme === "theme7" && !previewTheme ? "w-full min-h-screen relative overflow-hidden" : "w-full max-w-[430px] bg-white min-h-screen relative shadow-2xl overflow-hidden"}>
+        <BusinessCard business={(previewTheme ? { ...business, theme: previewTheme } : business) as any} />
       </main>
     </div>
   );
