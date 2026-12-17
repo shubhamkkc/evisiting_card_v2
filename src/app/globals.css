@@ -95,3 +95,542 @@ body {
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
+
+/* ===== Jelly homepage (homepage only) =====
+   Fonts arrive self-hosted via next/font variables set in page.tsx:
+   --font-jelly-display (Bagel Fat One), --font-jelly-body (Figtree). */
+.jelly-home {
+  --spring: cubic-bezier(.34, 1.7, .4, 1);
+  --ink: #3b1d08;
+  --deep: #2a1503;
+  --accent: #ff7a00;
+  font-family: var(--font-jelly-body), system-ui, sans-serif;
+  color: var(--ink);
+}
+.jelly-home .jelly-display,
+.jelly-home h1, .jelly-home h2, .jelly-home h3,
+.jelly-home .jelly-pill, .jelly-home input, .jelly-home input::placeholder {
+  font-family: var(--font-jelly-display), system-ui, sans-serif;
+  font-weight: 400;
+  letter-spacing: .01em;
+}
+.jelly-home h1 { font-size: clamp(40px, 6.4vw, 78px); line-height: 1.02; }
+.jelly-home h2 { font-size: clamp(36px, 6vw, 66px); line-height: 1.04; }
+.jelly-home main { pointer-events: none; }
+.jelly-home main a, .jelly-home main button, .jelly-home main input,
+.jelly-home nav a, .jelly-home nav button { pointer-events: auto; }
+
+.jelly-pill {
+  position: relative; border-radius: 999px; overflow: hidden;
+  box-shadow: inset 0 2px 3px rgba(255,255,255,.55), inset 0 -3px 5px rgba(0,0,0,.14), 0 10px 24px rgba(59,29,8,.18);
+  transition: transform .45s var(--spring), filter .3s ease, background-color .5s ease, color .5s ease;
+}
+.jelly-pill::before {
+  /* white specular arc, top-left — same substance as the character */
+  content: ""; position: absolute; left: 6%; top: 4%; width: 42%; height: 42%;
+  border-radius: 999px; transform: rotate(-8deg);
+  background: linear-gradient(rgba(255,255,255,.65), rgba(255,255,255,0));
+  pointer-events: none;
+}
+.jelly-pill::after {
+  /* dash highlights, top-centre and bottom-centre */
+  content: ""; position: absolute; inset: 3px;
+  border-radius: 999px;
+  background:
+    linear-gradient(rgba(255,255,255,.85), rgba(255,255,255,.85)) top center / 34px 3px no-repeat,
+    linear-gradient(rgba(255,255,255,.45), rgba(255,255,255,.45)) bottom center / 34px 3px no-repeat;
+  pointer-events: none;
+}
+.jelly-pill:hover { transform: scale(1.03, .99); }
+.jelly-pill:active { transform: scale(.96, .98); } /* press ~0.96, spring overshoot on release */
+.jelly-home button, .jelly-home a { -webkit-tap-highlight-color: transparent; }
+.jelly-home :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 999px; }
+
+.jelly-capsule {
+  box-shadow: inset 0 2px 3px rgba(255,255,255,.35), inset 0 -4px 6px rgba(0,0,0,.35), 0 22px 44px rgba(59,29,8,.35);
+  transition: transform .5s var(--spring), box-shadow .3s ease, background-color .5s ease;
+}
+.jelly-capsule:focus-within { transform: scale(1.02, .98); box-shadow: 0 0 0 3px var(--accent), inset 0 2px 3px rgba(255,255,255,.35), 0 22px 44px rgba(59,29,8,.35); }
+
+.jelly-giant-word {
+  font-family: var(--font-jelly-display), var(--font-jelly-body), system-ui, sans-serif;
+  color: rgba(255,255,255,.95);
+  white-space: nowrap; line-height: 1; user-select: none;
+}
+.jelly-card {
+  border: 1px solid rgba(255,255,255,.75);
+  background: rgba(255,255,255,.60);
+  backdrop-filter: blur(8px);
+  box-shadow: inset 0 2px 4px rgba(255,255,255,.8), inset 0 -4px 8px rgba(59,29,8,.08), 0 24px 50px -24px rgba(59,29,8,.35);
+  transition: transform .55s var(--spring), background-color .5s ease;
+}
+.jelly-card:hover { transform: translateY(-6px) rotate(-.6deg) scale(1.01); }
+.jelly-card:active { transform: scale(.98, .99); }
+/* glossy sphere bullet dots + nav theme recolour synced with body (~0.5s) */
+.jelly-home .rounded-full > .size-2, .jelly-home p .size-2 {
+  box-shadow: inset -2px -3px 4px rgba(0,0,0,.25), inset 2px 3px 4px rgba(255,255,255,.75);
+  transition: background-color .5s ease;
+}
+.jelly-home nav { transition: background-color .5s ease, border-color .5s ease; }
+
+/* Jelly navbar: frosted glass pill, same substance as the character.
+   Theme tint follows --accent (updated per profession) over ~0.5s. */
+.jelly-nav {
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, rgba(255,255,255,.75));
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.12) 45%, rgba(255,255,255,.28)),
+    color-mix(in srgb, var(--accent) 16%, rgba(255,255,255,.58));
+  backdrop-filter: blur(18px) saturate(1.5);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  box-shadow:
+    inset 0 2px 3px rgba(255,255,255,.8),
+    inset 0 -4px 7px color-mix(in srgb, var(--accent) 22%, transparent),
+    0 18px 40px -18px rgba(59,29,8,.45);
+  transition: opacity .45s ease, transform .8s var(--spring),
+    background-color .5s ease, border-color .5s ease, box-shadow .5s ease;
+}
+.jelly-nav::before {
+  /* specular arc, top-left */
+  content: ""; position: absolute; left: 4%; top: 6%; width: 38%; height: 46%;
+  border-radius: 999px; transform: rotate(-7deg); pointer-events: none;
+  background: linear-gradient(rgba(255,255,255,.85), rgba(255,255,255,0));
+  animation: jelly-nav-gloss 3.6s ease-in-out infinite;
+}
+@keyframes jelly-nav-gloss { 0%,100% { transform: rotate(-7deg) translateX(-6%); opacity:.75; } 50% { transform: rotate(-7deg) translateX(10%); opacity:1; } }
+.jelly-nav::after {
+  /* dash highlights, top-centre and bottom-centre */
+  content: ""; position: absolute; inset: 3px; border-radius: 999px; pointer-events: none;
+  background:
+    linear-gradient(rgba(255,255,255,.9), rgba(255,255,255,.9)) top center / 44px 3px no-repeat,
+    linear-gradient(rgba(255,255,255,.5), rgba(255,255,255,.5)) bottom center / 44px 3px no-repeat;
+}
+.jelly-nav > * { position: relative; z-index: 1; }
+.jelly-nav-btn, .jelly-nav-link {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,.25)),
+    color-mix(in srgb, var(--accent) 20%, rgba(255,255,255,.72));
+  transition: transform .45s var(--spring), background-color .5s ease, filter .3s ease;
+}
+.jelly-nav-btn:hover, .jelly-nav-link:hover { transform: translateY(-1px) scale(1.06, .97); }
+.jelly-nav-btn:active, .jelly-nav-link:active { transform: scale(.92, .96); }
+
+/* Cute jelly logo blob: colour morphs with the theme */
+.jelly-logo-blob {
+  position: relative; flex: none; width: 42px; height: 37px; cursor: pointer; transform-origin: 50% 85%;
+  border-radius: 50% 50% 46% 54% / 56% 56% 44% 44%;
+  background:
+    radial-gradient(circle at 32% 24%, rgba(255,255,255,.95) 0 12%, rgba(255,255,255,0) 34%),
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 62%, white), var(--accent) 58%,
+      color-mix(in srgb, var(--accent) 72%, black));
+  box-shadow:
+    inset 0 -4px 6px rgba(0,0,0,.18),
+    inset 0 3px 4px rgba(255,255,255,.65),
+    0 6px 14px -6px color-mix(in srgb, var(--accent) 75%, transparent);
+  transition: background-color .5s ease, box-shadow .5s ease;
+  animation: jelly-logo-breathe 2.2s cubic-bezier(.34,1.7,.4,1) infinite;
+}
+@keyframes jelly-logo-breathe {
+  0%, 100% { transform: scale(1.16, .84) translateY(1px); }
+  35% { transform: scale(.92, 1.12) translateY(-4px) rotate(-3deg); }
+  55% { transform: scale(1.08, .92) translateY(0) rotate(2deg); }
+  75% { transform: scale(.97, 1.05) translateY(-2px); }
+}
+.jelly-logo-blob:hover, .jelly-logo-blob:active { animation: jelly-logo-wobble .7s cubic-bezier(.34,1.7,.4,1); }
+@keyframes jelly-logo-wobble {
+  0% { transform: scale(1.25, .75); } 40% { transform: scale(.85, 1.2) translateY(-5px); }
+  70% { transform: scale(1.12, .9); } 100% { transform: scale(1, 1); }
+}
+.jelly-logo-eye {
+  position: absolute; top: 38%; width: 5.5px; height: 8.5px; border-radius: 999px; transform-origin: 50% 50%;
+  animation: jelly-logo-blink 3.1s ease-in-out infinite;
+  background: #241105;
+}
+.jelly-logo-eye::after {
+  content: ""; position: absolute; left: 1px; top: 1px; width: 1.8px; height: 1.8px;
+  border-radius: 2px; background: #fff;
+}
+@keyframes jelly-logo-blink { 0%, 88%, 100% { transform: scaleY(1); } 92%, 95% { transform: scaleY(.08); } }
+.jelly-logo-eye-l { left: 34%; } .jelly-logo-eye-r { right: 34%; }
+.jelly-logo-blush {
+  position: absolute; top: 58%; width: 7px; height: 4px; border-radius: 999px;
+  background: radial-gradient(closest-side, rgba(255,90,140,.75), rgba(255,90,140,0));
+}
+.jelly-logo-blush-l { left: 12%; } .jelly-logo-blush-r { right: 12%; }
+.jelly-logo-smile {
+  position: absolute; left: 50%; top: 56%; width: 8px; height: 5px;
+  border-bottom: 2px solid #241105; border-radius: 0 0 999px 999px;
+  transform: translateX(-50%);
+}
+.jelly-capsule { position: relative; overflow: hidden; }
+.jelly-capsule::before {
+  content: ""; position: absolute; left: 4%; top: 5%; width: 36%; height: 40%;
+  border-radius: 999px; transform: rotate(-6deg); pointer-events: none;
+  background: linear-gradient(rgba(255,255,255,.4), rgba(255,255,255,0));
+}
+
+.jelly-blob-edge { border-radius: 50% 50% 46% 54% / 12% 12% 10% 10%; }
+
+/* Opening sequence */
+.jelly-veil { transition: clip-path .7s var(--spring), opacity .5s ease .35s; }
+.jelly-open { opacity: 0; transform: translateY(34px) scale(.94); transition: opacity .55s ease, transform .8s var(--spring); }
+.jelly-open.on { opacity: 1; transform: translateY(0) scale(1); }
+.jelly-nav-shell { opacity: 0; transform: translateY(-26px) scale(.92, 1.06); transition: opacity .45s ease, transform .8s var(--spring); }
+.jelly-nav-shell.on { opacity: 1; transform: translateY(0) scale(1); }
+.jelly-nav-inner { opacity: 0; transition: opacity .45s ease; }
+.jelly-nav-inner.on { opacity: 1; }
+.jelly-input-open { opacity: 0; transform: translateY(40px) scale(1.14, .72); transition: opacity .4s ease, transform .9s var(--spring); }
+.jelly-input-open.on { opacity: 1; transform: translateY(0) scale(1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .jelly-home *, .jelly-home *::before, .jelly-home *::after {
+    transition-duration: .01ms !important; animation-duration: .01ms !important;
+  }
+  .jelly-open, .jelly-nav-shell, .jelly-input-open { opacity: 1; transform: none; }
+}
+
+/* Bagel Fat One has no rupee glyph — render it in Figtree ExtraBold,
+   sized to sit naturally inside chunky display prices. */
+.jelly-rupee {
+  font-family: var(--font-jelly-body), system-ui, sans-serif;
+  font-weight: 800; font-size: .82em; letter-spacing: -.02em;
+}
+
+/* ===== Jelly auth pages (login / signup / forgot / reset) =====
+   Same theme as the jelly homepage, scoped under .jelly-auth so no
+   other page changes. Fonts via next/font variables (jelly-fonts.ts). */
+.jelly-auth {
+  --spring: cubic-bezier(.34, 1.7, .4, 1);
+  --ink: #3b1d08;
+  --deep: #2a1503;
+  --accent: #ff7a00;
+  position: relative;
+  overflow-x: clip;
+  background: #ffb673;
+  font-family: var(--font-jelly-body), system-ui, sans-serif;
+  color: var(--ink);
+}
+.jelly-auth-display {
+  font-family: var(--font-jelly-display), system-ui, sans-serif;
+  font-weight: 400;
+  letter-spacing: .01em;
+}
+.jelly-auth-word {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-family: var(--font-jelly-display), system-ui, sans-serif;
+  font-size: clamp(90px, 26vw, 220px);
+  line-height: 1;
+  white-space: nowrap;
+  color: rgba(42, 21, 3, .14);
+  filter: blur(1.2px);
+  user-select: none;
+  pointer-events: none;
+}
+.jelly-auth-flood { position: fixed; border-radius: 50%; filter: blur(50px); pointer-events: none; }
+.jelly-auth-flood-a { top: -18%; left: -25%; width: 70vw; height: 70vw; background: rgba(255, 77, 141, .35); }
+.jelly-auth-flood-b { bottom: -22%; right: -25%; width: 75vw; height: 75vw; background: rgba(124, 92, 255, .30); }
+
+.jelly-auth-blob {
+  position: relative;
+  z-index: 20;
+  width: 104px;
+  height: 88px;
+  margin-bottom: -34px;
+  border-radius: 52% 48% 46% 54% / 58% 56% 44% 42%;
+  background: radial-gradient(circle at 32% 26%, rgba(255,255,255,.85), rgba(255,255,255,0) 42%),
+    linear-gradient(160deg, #ff9e2c, #ff7a00 70%);
+  box-shadow: inset 0 -8px 14px rgba(122, 52, 0, .35), 0 18px 34px -14px rgba(59, 29, 8, .5);
+  animation: jelly-auth-breathe 2.2s cubic-bezier(.34,1.7,.4,1) infinite;
+  pointer-events: none;
+}
+@keyframes jelly-auth-breathe {
+  0%, 100% { transform: scale(1.14, .86) translateY(1px); border-radius: 52% 48% 46% 54% / 58% 56% 44% 42%; }
+  35% { transform: scale(.93, 1.11) translateY(-4px) rotate(-3deg); border-radius: 48% 52% 54% 46% / 52% 58% 42% 48%; }
+  60% { transform: scale(1.07, .93); }
+  80% { transform: scale(.98, 1.04) translateY(-2px); }
+}
+.jelly-auth-eye {
+  position: absolute;
+  top: 36%;
+  width: 12px;
+  height: 18px;
+  border-radius: 999px;
+  background: #2a1503;
+}
+.jelly-auth-eye-l { left: 33%; }
+.jelly-auth-eye-r { right: 33%; }
+.jelly-auth-eye::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 2px;
+  background: #fff;
+}
+.jelly-auth-blush {
+  position: absolute;
+  top: 56%;
+  width: 20px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(255, 110, 140, .65), rgba(255, 110, 140, 0) 70%);
+}
+.jelly-auth-blush-l { left: 10%; }
+.jelly-auth-blush-r { right: 10%; }
+.jelly-auth-smile {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: 26px;
+  height: 14px;
+  transform: translateX(-50%);
+  border-bottom: 4px solid #2a1503;
+  border-radius: 0 0 999px 999px;
+}
+
+.jelly-auth-card {
+  position: relative;
+  z-index: 10;
+  border: 1px solid rgba(255, 255, 255, .8);
+  background: rgba(255, 255, 255, .82);
+  backdrop-filter: blur(16px);
+  border-radius: 2.5rem;
+  padding: 3.25rem 1.75rem 2rem;
+  box-shadow: inset 0 2px 4px rgba(255,255,255,.9), inset 0 -4px 8px rgba(59,29,8,.08),
+    0 30px 60px -24px rgba(59, 29, 8, .45);
+}
+@media (min-width: 640px) { .jelly-auth-card { padding: 3.5rem 2.5rem 2.25rem; } }
+
+.jelly-auth-title {
+  font-family: var(--font-jelly-display), system-ui, sans-serif;
+  font-size: clamp(30px, 8vw, 38px);
+  line-height: 1.05;
+  text-align: center;
+}
+.jelly-auth-sub { margin-top: .5rem; text-align: center; font-weight: 600; opacity: .8; }
+.jelly-auth-label { display: block; margin-bottom: .45rem; font-size: .9rem; font-weight: 800; }
+.jelly-auth-input {
+  width: 100%;
+  border: 2px solid rgba(59, 29, 8, .16);
+  border-radius: 999px;
+  background: #fff;
+  padding: .85rem 1.25rem;
+  font-size: 16px; /* prevents iOS focus zoom */
+  font-weight: 600;
+  color: var(--ink);
+  outline: none;
+  box-shadow: inset 0 2px 5px rgba(59, 29, 8, .08);
+  transition: border-color .25s ease, box-shadow .35s var(--spring), transform .35s var(--spring);
+}
+.jelly-auth-input::placeholder { color: rgba(59, 29, 8, .45); font-weight: 600; }
+.jelly-auth-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(255, 122, 0, .35), inset 0 2px 5px rgba(59, 29, 8, .06);
+  transform: scale(1.015, .99);
+}
+.jelly-auth-input-icon { padding-left: 2.9rem; }
+.jelly-auth-input-eye { padding-right: 3.1rem; }
+.jelly-auth-field-icon {
+  position: absolute; left: 1.1rem; top: 50%; transform: translateY(-50%);
+  width: 18px; height: 18px; color: rgba(59, 29, 8, .5); pointer-events: none;
+}
+.jelly-auth-eye-btn {
+  position: absolute; right: .65rem; top: 50%; transform: translateY(-50%);
+  display: flex; padding: .45rem; border-radius: 999px; color: rgba(59, 29, 8, .65);
+  transition: transform .35s var(--spring), color .2s ease;
+}
+.jelly-auth-eye-btn:hover { color: var(--ink); }
+.jelly-auth-eye-btn:active { transform: translateY(-50%) scale(1.15, .85); }
+
+.jelly-auth-submit {
+  display: flex; align-items: center; justify-content: center; gap: .5rem;
+  width: 100%; padding: 1rem 1.5rem;
+  font-family: var(--font-jelly-display), system-ui, sans-serif;
+  font-size: 1.05rem; letter-spacing: .02em;
+  color: #fff; background: var(--deep);
+  text-align: center; text-decoration: none;
+}
+.jelly-auth-submit:hover:not(:disabled) { background: var(--accent); color: var(--deep); }
+.jelly-auth-submit:disabled { opacity: .55; cursor: not-allowed; }
+
+.jelly-auth-error, .jelly-auth-info, .jelly-auth-success {
+  border-radius: 1.25rem; padding: .8rem 1rem; margin-bottom: 1rem;
+  font-size: .9rem; font-weight: 700; text-align: center;
+}
+.jelly-auth-error { background: #fef2f2; border: 1.5px solid #fecaca; color: #b91c1c; }
+.jelly-auth-info { background: rgba(255, 255, 255, .85); border: 1.5px solid rgba(255, 122, 0, .45); color: var(--ink); }
+.jelly-auth-success { background: #f0fdf4; border: 1.5px solid #bbf7d0; color: #166534; }
+
+.jelly-auth-link { color: #a63e00; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+.jelly-auth-link:hover { color: var(--deep); }
+.jelly-auth-alt { margin-top: 1.5rem; text-align: center; font-size: .92rem; font-weight: 600; opacity: .85; }
+.jelly-auth :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 999px; }
+.jelly-auth .animate-spin { animation: jelly-auth-spin 1s linear infinite; }
+@keyframes jelly-auth-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .jelly-auth *, .jelly-auth *::before, .jelly-auth *::after {
+    transition-duration: .01ms !important; animation-duration: .01ms !important;
+  }
+  .jelly-auth-blob { animation: none; }
+}
+
+/* soft halo so copy stays readable over jelly/word */
+.jelly-copy { text-shadow: 0 1px 0 rgba(255,255,255,.45), 0 0 14px rgba(255,255,255,.35); }
+
+/* Animation-feel upgrade: synchronised theme vars, sliding nav pill, split step dots */
+.jelly-home { --glow: #ff7a00; --glass: #ffb673; }
+.jelly-nav-links { position: relative; align-items: center; border-radius: 999px; padding: 2px;
+  background: color-mix(in srgb, var(--glass) 55%, rgba(255,255,255,.45));
+  box-shadow: inset 0 1px 2px rgba(255,255,255,.8), 0 6px 16px -8px color-mix(in srgb, var(--glow) 70%, transparent);
+  transition: background-color .8s ease, box-shadow .8s ease; }
+.jelly-nav-links .jelly-nav-link { position: relative; z-index: 1; border-radius: 999px;
+  transition: transform .45s var(--spring), background-color .45s var(--spring), color .3s ease; }
+.jelly-nav-links .jelly-nav-link:hover { background: color-mix(in srgb, var(--accent) 28%, white);
+  transform: translateY(-1px) scale(1.05, .97); }
+.jelly-nav-links .jelly-nav-link:active { transform: scale(.94, .97); }
+.jelly-step-dot { width: 10px; height: 10px; border-radius: 999px; display: inline-block;
+  background: radial-gradient(circle at 35% 30%, #fff 0 22%, var(--accent) 45%, color-mix(in srgb, var(--accent) 65%, black));
+  box-shadow: 0 4px 10px -3px color-mix(in srgb, var(--glow) 80%, transparent);
+  animation: jelly-dot-pulse 2.7s var(--spring) infinite; transition: background-color .8s ease; }
+@keyframes jelly-dot-pulse { 0%,100% { transform: scale(1,1); } 18% { transform: scale(1.35,.78); } 36% { transform: scale(.92,1.12); } 54% { transform: scale(1,1); } }
+@media (prefers-reduced-motion: reduce) { .jelly-step-dot { animation: none; } }
+
+/* ===== Jelly owner area (dashboard / edit / create) =====
+   Same theme as homepage/auth, scoped under .jelly-owner.
+   Form components keep their logic + inline layout styles; these
+   overrides only re-skin colours, radii, fonts and shadows. */
+.jelly-owner {
+  --spring: cubic-bezier(.34, 1.7, .4, 1);
+  --ink: #3b1d08;
+  --deep: #2a1503;
+  --accent: #ff7a00;
+  position: relative;
+  overflow-x: clip;
+  min-height: 100svh;
+  background: #ffb673;
+  font-family: var(--font-jelly-body), system-ui, sans-serif;
+  color: var(--ink);
+}
+.jelly-owner-display { font-family: var(--font-jelly-display), system-ui, sans-serif; font-weight: 400; letter-spacing: .01em; }
+.jelly-owner-word {
+  position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  font-family: var(--font-jelly-display), system-ui, sans-serif;
+  font-size: clamp(90px, 26vw, 220px); line-height: 1; white-space: nowrap;
+  color: rgba(42, 21, 3, .12); filter: blur(1.2px);
+  user-select: none; pointer-events: none;
+}
+.jelly-owner-nav {
+  position: sticky; top: 12px; z-index: 50;
+  margin: 12px auto 0; width: calc(100% - 24px); max-width: 860px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 14px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,.75);
+  background: rgba(255,255,255,.62);
+  backdrop-filter: blur(16px) saturate(1.4);
+  box-shadow: inset 0 2px 3px rgba(255,255,255,.8), inset 0 -3px 6px rgba(59,29,8,.10), 0 18px 36px -18px rgba(59,29,8,.45);
+}
+.jelly-owner-logo-blob {
+  position: relative; flex: none; width: 40px; height: 34px;
+  border-radius: 52% 48% 46% 54% / 58% 56% 44% 42%;
+  background: radial-gradient(circle at 32% 26%, rgba(255,255,255,.85), rgba(255,255,255,0) 42%), linear-gradient(160deg, #ff9e2c, #ff7a00 70%);
+  box-shadow: inset 0 -4px 7px rgba(122,52,0,.35), 0 8px 16px -8px rgba(59,29,8,.55);
+  animation: jelly-auth-breathe 2.2s cubic-bezier(.34,1.7,.4,1) infinite;
+}
+.jelly-owner-logo-blob .jelly-auth-eye { width: 5px; height: 8px; }
+.jelly-owner-logo-blob .jelly-auth-blush { width: 9px; height: 6px; }
+.jelly-owner-logo-blob .jelly-auth-smile { width: 12px; height: 7px; border-bottom-width: 2.5px; }
+.jelly-owner-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 9px 16px; border-radius: 999px; text-decoration: none;
+  font-weight: 800; font-size: 13px; color: var(--ink);
+  border: 1px solid rgba(255,255,255,.8); background: rgba(255,255,255,.75);
+  box-shadow: inset 0 2px 3px rgba(255,255,255,.8), 0 8px 18px -10px rgba(59,29,8,.5);
+  transition: transform .45s var(--spring), background-color .3s ease;
+  white-space: nowrap;
+}
+.jelly-owner-btn:hover { transform: scale(1.04, .98); }
+.jelly-owner-btn:active { transform: scale(.94, .97); }
+.jelly-owner-card {
+  border: 1px solid rgba(255,255,255,.85);
+  background: rgba(255,255,255,.84);
+  backdrop-filter: blur(14px);
+  border-radius: 2rem;
+  box-shadow: inset 0 2px 4px rgba(255,255,255,.9), inset 0 -4px 8px rgba(59,29,8,.07), 0 28px 52px -26px rgba(59,29,8,.5);
+}
+.jelly-owner h1 { font-family: var(--font-jelly-display), system-ui, sans-serif; font-weight: 400; color: var(--ink); }
+.jelly-owner a { -webkit-tap-highlight-color: transparent; }
+.jelly-owner :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 999px; }
+
+/* Re-skin the owner forms (inline-styled components, logic untouched) */
+.jelly-owner form section, .jelly-owner .jelly-owner-formcard {
+  background: rgba(255,255,255,.86) !important;
+  border: 1px solid rgba(255,255,255,.9) !important;
+  border-radius: 2rem !important;
+  backdrop-filter: blur(14px);
+  box-shadow: inset 0 2px 4px rgba(255,255,255,.9), 0 24px 46px -26px rgba(59,29,8,.5) !important;
+}
+.jelly-owner form h2, .jelly-owner form h3 {
+  font-family: var(--font-jelly-display), system-ui, sans-serif !important;
+  font-weight: 400 !important; color: var(--ink) !important;
+  border-bottom: 2px dashed rgba(59,29,8,.14) !important;
+}
+.jelly-owner form label { color: var(--ink) !important; font-weight: 800 !important; }
+.jelly-owner form input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]),
+.jelly-owner form select {
+  border: 2px solid rgba(59,29,8,.16) !important;
+  border-radius: 999px !important;
+  background: #fff !important;
+  color: var(--ink) !important;
+  font-family: var(--font-jelly-body), system-ui, sans-serif !important;
+  font-size: 16px !important; font-weight: 600;
+  padding: 11px 18px !important;
+  box-shadow: inset 0 2px 5px rgba(59,29,8,.08);
+  transition: border-color .25s ease, box-shadow .35s var(--spring), transform .35s var(--spring);
+}
+.jelly-owner form textarea {
+  border: 2px solid rgba(59,29,8,.16) !important;
+  border-radius: 1.4rem !important;
+  background: #fff !important; color: var(--ink) !important;
+  font-family: var(--font-jelly-body), system-ui, sans-serif !important;
+  font-size: 16px !important; font-weight: 600;
+  padding: 12px 18px !important;
+  box-shadow: inset 0 2px 5px rgba(59,29,8,.08);
+}
+.jelly-owner form input:focus, .jelly-owner form select:focus, .jelly-owner form textarea:focus {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 3px rgba(255,122,0,.35), inset 0 2px 5px rgba(59,29,8,.06) !important;
+  outline: none !important;
+}
+.jelly-owner form button {
+  border-radius: 999px !important;
+  font-family: var(--font-jelly-body), system-ui, sans-serif !important;
+  font-weight: 800 !important;
+  transition: transform .45s var(--spring), filter .25s ease !important;
+}
+.jelly-owner form button:hover:not(:disabled) { transform: scale(1.04, .98); }
+.jelly-owner form button:active:not(:disabled) { transform: scale(.94, .97); }
+.jelly-owner form a { color: #a63e00 !important; }
+@media (max-width: 640px) {
+  .jelly-owner form [style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jelly-owner *, .jelly-owner *::before, .jelly-owner *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+  .jelly-owner-logo-blob { animation: none; }
+}
+
+/* Production UI quality: focus, tap targets, reduced motion, no h-scroll */
+html, body { overflow-x: clip; }
+.jelly-home a, .jelly-home button { min-height: 44px; }
+.jelly-home :focus-visible { outline: 3px solid var(--deep, #2A1503); outline-offset: 3px; border-radius: 999px; }
+.jelly-home img { max-width: 100%; height: auto; }
+@media (prefers-reduced-motion: reduce) {
+  .jelly-home *, .jelly-home *::before, .jelly-home *::after {
+    animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important; scroll-behavior: auto !important;
+  }
+}

@@ -16,27 +16,19 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXTAUTH_URL || "https://card.growxdigitech.com"),
   title: {
-    default: "Digital Business Card for Businesses Worldwide | GrowX Digital Card — ₹499/year ($9/year)",
+    default: "GrowX Digital Card — One Link for Your Business",
     template: "%s | GrowX Digital Card",
   },
-  description: "Get your digital visiting card made in 24 hours. Trusted by electricians, photographers, CA firms & shops worldwide. Starting ₹499/year ($9/year).",
+  description: "One link for calls, WhatsApp, gallery and Google Reviews. Start free, upgrade at ₹499/year in India or $9/year worldwide.",
   applicationName: "GrowX Digital Card",
   authors: [{ name: "GrowX Digitech" }],
-  keywords: [
-    "digital business card worldwide",
-    "digital visiting card online",
-    "online visiting card maker",
-    "digital card for small business",
-    "₹499 digital business card",
-    "$9 digital business card",
-  ],
   openGraph: {
     type: "website",
-    locale: "en_US",
+    locale: "en_IN",
     url: "https://card.growxdigitech.com",
     siteName: "GrowX Digital Card",
-    title: "Digital Business Card for Businesses Worldwide | GrowX Digital Card — ₹499/year ($9/year)",
-    description: "Get your digital visiting card made in 24 hours. Trusted by electricians, photographers, CA firms & shops worldwide. Starting ₹499/year ($9/year).",
+    title: "GrowX Digital Card — One Link for Your Business",
+    description: "One link for calls, WhatsApp, gallery and Google Reviews. Start free, upgrade at ₹499/year in India or $9/year worldwide.",
   },
   icons: {
     icon: [
