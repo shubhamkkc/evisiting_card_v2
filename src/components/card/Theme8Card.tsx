@@ -3,7 +3,7 @@
 // Theme 8 — Jelly
 // Full-feature card theme matching the jelly homepage: Bagel Fat One +
 // Figtree, pastel profession-tinted background, bubbly rounded cards and
-// buttons, and an interactive WebGL jelly with a static GPU fallback.
+// buttons, and an interactive WebGL jelly with an animated Canvas 2D fallback.
 // Feature parity with Theme 7: cover, logo, owner/designation/category,
 // about, business details, services with photos/prices + per-service
 // enquiry, full gallery with lightbox, videos (YouTube), Google Reviews
@@ -74,6 +74,7 @@ const isHex = (v?: string | null) => Boolean(v && /^#[0-9a-fA-F]{6}$/.test(v));
 /** A brand-coloured, shader-rendered jelly with inertial drag and shape morphing. */
 function JellyMascot({ color, category }: { color: string; category?: string | null }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const fallbackRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLButtonElement>(null);
   const [ready, setReady] = useState(false);
   const [changed, setChanged] = useState(false);
@@ -93,11 +94,12 @@ function JellyMascot({ color, category }: { color: string; category?: string | n
   const word = (category?.trim() || "HELLO").slice(0, 22).toUpperCase();
 
   useEffect(() => {
-    const canvas = canvasRef.current, stage = stageRef.current;
-    if (!canvas || !stage) return;
-    let renderer: JellyGL;
-    try { renderer = new JellyGL(canvas); }
-    catch { return; }
+    const canvas = canvasRef.current, fallback = fallbackRef.current, stage = stageRef.current;
+    if (!canvas || !fallback || !stage) return;
+    let renderer: JellyGL | null = null;
+    try { renderer = new JellyGL(canvas); } catch { /* Canvas 2D works without WebGL. */ }
+    const ctx = fallback.getContext("2d");
+    if (!renderer && !ctx) return;
     const rgb: [number, number, number] = [parseInt(color.slice(1, 3), 16), parseInt(color.slice(3, 5), 16), parseInt(color.slice(5, 7), 16)];
     const tint: [number, number, number] = rgb.map(v => Math.round(v * .24 + 255 * .76)) as [number, number, number];
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -105,8 +107,68 @@ function JellyMascot({ color, category }: { color: string; category?: string | n
     let width = 0, height = 0, raf = 0, visible = true, disposed = false, last = 0;
     let didDraw = false;
     const state = motion.current;
+
+    // Software renderer: the same spring physics with a deformable contour,
+    // directional highlights, body caustic and shape interpolation.
+    const paintFallback = (e: GLEntity, t: number) => {
+      if (!ctx) return false;
+      const dpr = fallback.width / width;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      ctx.save();
+      ctx.font = "900 " + Math.min(64, width / Math.max(3, word.length * .51)) + "px Figtree, sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = "rgba(" + rgb.join(",") + ",.16)";
+      ctx.fillText(word, width / 2, height * .43, width * .92);
+      ctx.save(); ctx.translate(e.cx, e.cy + e.r); ctx.scale(1, .19);
+      const ground = ctx.createRadialGradient(0, 0, 0, 0, 0, e.r * 1.3);
+      ground.addColorStop(0, "rgba(" + rgb.join(",") + ",.35)"); ground.addColorStop(1, "transparent");
+      ctx.fillStyle = ground; ctx.fillRect(-e.r * 1.4, -e.r * 1.4, e.r * 2.8, e.r * 2.8); ctx.restore();
+      ctx.translate(e.cx, e.cy); ctx.rotate(e.rot); ctx.scale(e.sx, e.sy);
+      const r = e.r;
+      const profile = (object: number, a: number) => {
+        const x = Math.cos(a), y = Math.sin(a);
+        if (object === 0) return 1 + .035 * Math.sin(a * 3);
+        if (object === 4) return 1 + .15 * Math.cos(a * 2) - .26 * Math.exp(-((a - Math.PI / 2) ** 2) / .16);
+        const ax = object === 2 ? 1.08 : object === 8 ? .79 : .98;
+        const ay = object === 2 ? .78 : 1.01;
+        return Math.pow(Math.pow(Math.abs(x) / ax, 4) + Math.pow(Math.abs(y) / ay, 4), -.25);
+      };
+      const shapeMix = e.objectMix * e.objectMix * (3 - 2 * e.objectMix);
+      ctx.beginPath();
+      for (let i = 0; i <= 96; i++) {
+        const a = -Math.PI + i / 96 * Math.PI * 2;
+        const dist = r * (profile(e.prevObject, a) * (1 - shapeMix) + profile(e.object, a) * shapeMix + .018 * Math.sin(a * 5 + t * 2.4));
+        const x = Math.cos(a) * dist, y = Math.sin(a) * dist;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      const body = ctx.createRadialGradient(-r * .38, -r * .46, r * .08, r * .06, r * .08, r * 1.18);
+      body.addColorStop(0, "rgba(255,255,255,.94)"); body.addColorStop(.30, "rgba(" + rgb.join(",") + ",.49)");
+      body.addColorStop(.77, "rgba(" + rgb.join(",") + ",.87)"); body.addColorStop(1, "rgba(" + rgb.map(v=>Math.round(v*.58)).join(",") + ",.97)");
+      ctx.fillStyle = body; ctx.fill();
+      ctx.lineWidth = Math.max(1, r * .023); ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.stroke(); ctx.clip();
+      const sheen = ctx.createLinearGradient(0, -r, 0, r);
+      sheen.addColorStop(0, "rgba(255,255,255,.75)"); sheen.addColorStop(.33, "transparent"); sheen.addColorStop(.73, "transparent"); sheen.addColorStop(1, "rgba(255,255,255,.65)");
+      ctx.fillStyle = sheen; ctx.fillRect(-r * 1.4, -r * 1.4, r * 2.8, r * 2.8);
+      ctx.fillStyle = "rgba(255,255,255,.8)";
+      ctx.beginPath(); ctx.ellipse(-r * .42, -r * .63, r * .24, r * .08, -.54, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(-r * .67, -r * .37, r * .07, r * .11, .15, 0, Math.PI * 2); ctx.fill();
+      if (e.object === 2 && shapeMix > .7) {
+        ctx.strokeStyle = "rgba(255,255,255,.65)"; ctx.lineWidth = r * .07;
+        ctx.beginPath(); ctx.arc(0, r * .08, r * .40, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.fillStyle = "#25151c";
+      for (const x of [-.24, .24]) {
+        ctx.beginPath(); ctx.ellipse(x * r, -r * .10, r * .053, r * .085 * Math.max(.13, 1 - e.blink), 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.strokeStyle = "#25151c"; ctx.lineWidth = r * .024; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(-r * .09, r * .14); ctx.quadraticCurveTo(0, r * .23, r * .09, r * .14); ctx.stroke();
+      ctx.restore();
+      return true;
+    };
     const render = (now: number) => {
-      if (disposed || !visible || document.hidden || !width || !height) { raf = 0; return; }
+      if (disposed || !visible || !width || !height) { raf = 0; return; }
       const t = now / 1000;
       const dt = last ? Math.min(.035, (now - last) / 1000) : 1 / 60;
       last = now;
@@ -138,21 +200,29 @@ function JellyMascot({ color, category }: { color: string; category?: string | n
         eyeSqueeze: Math.min(.5, Math.abs(squash)), glyph: "", droplets: 0, seed: 1,
         object: state.object, prevObject: state.previous, objectMix: state.mix, faceScale: 1, radii,
       };
-      try {
-        if (!renderer.render([entity], { text: word, x: width / 2, y: height * .43,
-          size: Math.min(66, width / Math.max(3, word.length * .49)), rot: -.045,
-          color: tint, font: "Figtree, system-ui, sans-serif" }, still ? 0 : t, width, height, "Figtree, sans-serif")) {
-          setReady(false); raf = 0; return;
-        }
-      } catch { setReady(false); raf = 0; return; }
+      if (renderer) {
+        try {
+          if (!renderer.render([entity], { text: word, x: width / 2, y: height * .43,
+            size: Math.min(66, width / Math.max(3, word.length * .49)), rot: -.045,
+            color: tint, font: "Figtree, system-ui, sans-serif" }, still ? 0 : t, width, height, "Figtree, sans-serif")) renderer = null;
+        } catch { renderer = null; }
+      }
+      if (!renderer && !paintFallback(entity, still ? 0 : t)) { setReady(false); raf = 0; return; }
+      canvas.style.visibility = renderer ? "visible" : "hidden";
+      fallback.style.visibility = renderer ? "hidden" : "visible";
       if (!didDraw) { didDraw = true; setReady(true); }
       raf = requestAnimationFrame(render);
     };
-    const wake = () => { if (!raf && !disposed && visible && !document.hidden) { last = 0; raf = requestAnimationFrame(render); } };
+    const wake = () => { if (!raf && !disposed && visible ) { last = 0; raf = requestAnimationFrame(render); } };
     const resize = () => {
       const rect = stage.getBoundingClientRect();
       width = Math.round(rect.width); height = Math.round(rect.height);
-      if (width && height) renderer.resize(width, height, Math.min(window.devicePixelRatio || 1, 1.15));
+      if (width && height) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.15);
+        renderer?.resize(width, height, dpr);
+        fallback.width = Math.round(width * dpr); fallback.height = Math.round(height * dpr);
+        fallback.style.width = width + "px"; fallback.style.height = height + "px";
+      }
       wake();
     };
     const ro = new ResizeObserver(resize);
@@ -208,6 +278,7 @@ function JellyMascot({ color, category }: { color: string; category?: string | n
         </div>
       </div>}
       <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 pointer-events-none" style={{ opacity: ready ? 1 : 0 }} />
+      <canvas ref={fallbackRef} aria-hidden="true" className="absolute inset-0 pointer-events-none" style={{ opacity: ready ? 1 : 0 }} />
       <span className="absolute bottom-4 inset-x-0 text-center text-xs font-bold pointer-events-none" style={{ color: "var(--t8-strong)" }}>
         {ready ? "Drag to stretch · Tap to transform" : "Brand jelly"}
       </span>
