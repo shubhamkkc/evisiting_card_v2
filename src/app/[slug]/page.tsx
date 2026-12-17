@@ -313,14 +313,14 @@ export default async function CardPage({ params, searchParams }: Props) {
     // and 7 have no bottom nav, so they get no dead space at the bottom.
     // Theme 7 is a full-width portfolio layout, so it also drops the 430px
     // card column and the gray backdrop.
-    <div className={`min-h-screen flex justify-center ${(previewTheme ?? business.theme) === "theme7" ? "bg-[#11100F]" : (previewTheme ?? business.theme) === "theme8" ? "bg-[#FFF3E8]" : "bg-gray-100"} ${["theme6", "theme7", "theme8"].includes(previewTheme ?? business.theme) ? "" : "pb-20"}`}>
+    <div className={`min-h-screen flex justify-center ${(previewTheme ?? business.theme) === "theme7" ? "bg-[#11100F]" : (previewTheme ?? business.theme) === "theme8" ? "bg-[#F4F2EC]" : "bg-gray-100"} ${["theme6", "theme7", "theme8"].includes(previewTheme ?? business.theme) ? "" : "pb-20"}`}>
       {/* JSON-LD LocalBusiness Schema */}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      <main className={business.theme === "theme7" && !previewTheme ? "w-full min-h-screen relative overflow-hidden" : "w-full max-w-[430px] bg-white min-h-screen relative shadow-2xl overflow-hidden"}>
+      <main className={business.theme === "theme7" && !previewTheme ? "w-full min-h-screen relative overflow-hidden" : (previewTheme ?? business.theme) === "theme8" ? "relative min-h-screen w-full max-w-[560px]" : "w-full max-w-[430px] bg-white min-h-screen relative shadow-2xl overflow-hidden"}>
         <BusinessCard business={(previewTheme ? { ...business, theme: previewTheme } : business) as any} />
       </main>
     </div>
