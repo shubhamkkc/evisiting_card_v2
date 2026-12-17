@@ -37,8 +37,8 @@ export type PlanLimits = {
 
 // Paid gets every theme in this list — so when a new theme is added here,
 // paid users get it automatically too. That's why the homepage says
-// "All themes (7+)" instead of a fixed number.
-export const ALL_THEMES = ["theme1", "theme2", "theme3", "theme4", "theme5", "theme6", "theme7"];
+// "All themes (8+)" instead of a fixed number.
+export const ALL_THEMES = ["theme1", "theme2", "theme3", "theme4", "theme5", "theme6", "theme7", "theme8"];
 
 export const PLAN_LIMITS: Record<PlanName, PlanLimits> = {
   free: {

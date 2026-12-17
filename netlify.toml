@@ -7,6 +7,10 @@
   # instead of dropping data, matching this repo's no-migrations workflow.
   command = "npx prisma db push && npm run build"
 
+# Deploy Previews can read demo data but must not change the database schema.
+[context.deploy-preview]
+  command = "npm run build"
+
 [[plugins]]
   package = "@netlify/plugin-nextjs"
 

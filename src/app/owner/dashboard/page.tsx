@@ -28,7 +28,7 @@ export default async function OwnerDashboardPage() {
           <p style={{ margin: "10px 0 0", fontSize: "13px", fontWeight: 600 }}>
             Plan: <strong>{business.plan === "paid" ? "Paid — ₹499/year" : "Free"}</strong>
             {business.plan !== "paid" && (
-              <> · <a href="/#pricing" style={{ color: "#a63e00", fontWeight: 800 }}>Upgrade to Paid — ₹499/year</a> for all themes (7+), 10 services, 30 photos, cover photo &amp; review widget.</>
+              <> · <a href="/#pricing" style={{ color: "#a63e00", fontWeight: 800 }}>Upgrade to Paid — ₹499/year</a> for all themes (8+), 10 services, 30 photos, cover photo &amp; review widget.</>
             )}
           </p>
         </div>
