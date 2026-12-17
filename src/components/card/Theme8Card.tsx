@@ -3,7 +3,7 @@
 // Theme 8 — Jelly
 // Full-feature card theme matching the jelly homepage: Bagel Fat One +
 // Figtree, pastel profession-tinted background, bubbly rounded cards and
-// buttons, and an interactive WebGL jelly with an animated Canvas 2D fallback.
+// buttons, and an interactive WebGL jelly with an animated Canvas fallback.
 // Feature parity with Theme 7: cover, logo, owner/designation/category,
 // about, business details, services with photos/prices + per-service
 // enquiry, full gallery with lightbox, videos (YouTube), Google Reviews
@@ -77,6 +77,7 @@ function JellyMascot({ color, category }: { color: string; category?: string | n
   const fallbackRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLButtonElement>(null);
   const [ready, setReady] = useState(false);
+  const split = useRef({at:-100,dir:1});
   const [changed, setChanged] = useState(false);
   const gesture = useRef({ id: -1, x: 0, y: 0, dx: 0, dy: 0, moved: false });
   const motion = useRef({ x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, squish: 0, vs: 0, pulse: 0, object: 0, previous: 0, mix: 1 });
@@ -110,16 +111,16 @@ function JellyMascot({ color, category }: { color: string; category?: string | n
 
     // Software renderer: the same spring physics with a deformable contour,
     // directional highlights, body caustic and shape interpolation.
-    const paintFallback = (e: GLEntity, t: number) => {
+    const paintFallback = (e: GLEntity, t: number, mini=false) => {
       if (!ctx) return false;
       const dpr = fallback.width / width;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, width, height);
+      if (!mini) ctx.clearRect(0, 0, width, height);
       ctx.save();
       ctx.font = "900 " + Math.min(64, width / Math.max(3, word.length * .51)) + "px Figtree, sans-serif";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillStyle = "rgba(" + rgb.join(",") + ",.16)";
-      ctx.fillText(word, width / 2, height * .43, width * .92);
+      if (!mini) ctx.fillText(word, width / 2, height * .43, width * .92);
       ctx.save(); ctx.translate(e.cx, e.cy + e.r); ctx.scale(1, .19);
       const ground = ctx.createRadialGradient(0, 0, 0, 0, 0, e.r * 1.3);
       ground.addColorStop(0, "rgba(" + rgb.join(",") + ",.35)"); ground.addColorStop(1, "transparent");
@@ -200,14 +201,28 @@ function JellyMascot({ color, category }: { color: string; category?: string | n
         eyeSqueeze: Math.min(.5, Math.abs(squash)), glyph: "", droplets: 0, seed: 1,
         object: state.object, prevObject: state.previous, objectMix: state.mix, faceScale: 1, radii,
       };
+      const age=t-split.current.at;
+      const bodies=[entity];
+      if (!still && age>=0 && age<2.2) {
+        const f=Math.min(1,age*4,(2.2-age)*2.5);
+        const spread=1-(1-f)**3;
+        entity.r*=1-.14*spread;
+        for(let j=0;j<3;j++){
+          const a=j*2.094+age*split.current.dir*2.6;
+          bodies.push({...entity,cx:entity.cx+(width*.39*Math.cos(a)-state.x)*spread,
+            cy:entity.cy+(height*.33*Math.sin(a)-state.y)*spread,
+            r:r*(.21+.045*j)*spread,sx:1,sy:1,rot:.25*Math.sin(a),object:0,prevObject:0,seed:j+2});
+        }
+      }
       if (renderer) {
         try {
-          if (!renderer.render([entity], { text: word, x: width / 2, y: height * .43,
+          if (!renderer.render(bodies, { text: word, x: width / 2, y: height * .43,
             size: Math.min(66, width / Math.max(3, word.length * .49)), rot: -.045,
             color: tint, font: "Figtree, system-ui, sans-serif" }, still ? 0 : t, width, height, "Figtree, sans-serif")) renderer = null;
         } catch { renderer = null; }
       }
       if (!renderer && !paintFallback(entity, still ? 0 : t)) { setReady(false); raf = 0; return; }
+      if (!renderer) for(const b of bodies.slice(1)) paintFallback(b,t,true);
       canvas.style.visibility = renderer ? "visible" : "hidden";
       fallback.style.visibility = renderer ? "hidden" : "visible";
       if (!didDraw) { didDraw = true; setReady(true); }
@@ -242,11 +257,11 @@ function JellyMascot({ color, category }: { color: string; category?: string | n
   };
   return (
     <button ref={stageRef} type="button"
-      aria-label="Play with the glass jelly. Drag sideways or tap to change its shape."
+      aria-label="Play with the glass jelly. Pull sideways to split or tap to change its shape."
       aria-pressed={changed}
       className="relative block w-full overflow-hidden rounded-[32px] cursor-grab active:cursor-grabbing select-none"
-      style={{ height: "clamp(240px, 70vw, 330px)", touchAction: "pan-y",
-        background: "radial-gradient(ellipse at 50% 36%, white 0%, color-mix(in srgb, var(--t8-accent) 19%, white) 74%)" }}
+      style={{ height: "clamp(265px, 78vw, 390px)", touchAction: "pan-y",
+        background: "radial-gradient(ellipse at 90% 0%, #ffdfac, transparent 52%),radial-gradient(ellipse at 5% 92%, #c7f6ed, transparent 48%),linear-gradient(145deg,color-mix(in srgb,var(--t8-accent) 50%,white),#fff5ed 56%,#e2ccff)" }}
       onPointerDown={e => {
         if (!e.isPrimary || e.button !== 0) return;
         gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, moved: false };
@@ -261,7 +276,15 @@ function JellyMascot({ color, category }: { color: string; category?: string | n
         motion.current.tx = Math.max(-62, Math.min(62, g.dx * .78));
         motion.current.ty = Math.max(-24, Math.min(24, g.dy * .48));
       }}
-      onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
+      onPointerUp={e=>{
+        const g=gesture.current;
+        if(g.id===e.pointerId && Math.abs(g.dx)> 60){
+          split.current={at:performance.now()/1000,dir:Math.sign(g.dx)};
+          motion.current.pulse=.4;
+          motion.current.vx=-Math.sign(g.dx)*420;
+        }
+        release();
+      }} onPointerCancel={release} onLostPointerCapture={release}
       onPointerLeave={() => { if (!gesture.current.moved) release(); }}
       onClick={e => {
         if (e.detail !== 0 && gesture.current.moved) { gesture.current.moved = false; return; }
@@ -280,13 +303,15 @@ function JellyMascot({ color, category }: { color: string; category?: string | n
       <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 pointer-events-none" style={{ opacity: ready ? 1 : 0 }} />
       <canvas ref={fallbackRef} aria-hidden="true" className="absolute inset-0 pointer-events-none" style={{ opacity: ready ? 1 : 0 }} />
       <span className="absolute bottom-4 inset-x-0 text-center text-xs font-bold pointer-events-none" style={{ color: "var(--t8-strong)" }}>
-        {ready ? "Drag to stretch · Tap to transform" : "Brand jelly"}
+        {ready ? "Pull sideways to split · Tap to transform" : "Brand jelly"}
       </span>
     </button>
   );
 }
 
 export default function Theme8Card({ business, viewCount }: { business: Theme8Business; viewCount: number }) {
+  const [spot,setSpot]=useState(0);
+  const startX=useRef(0);
   const [lightbox, setLightbox] = useState<number | null>(null);
   const [aboutExpanded, setAboutExpanded] = useState(false);
   const [qrCodeUrl, setQrCodeUrl] = useState("");
@@ -328,6 +353,9 @@ export default function Theme8Card({ business, viewCount }: { business: Theme8Bu
     (x) => !["instagram", "youtube", "facebook", "googlereview", "google", "review", "whatsapp"].includes(x.platform.toLowerCase())
   );
   const whatsappNumber = (business.whatsapp || business.phone || "").replace(/\D/g, "");
+  const featured=services[spot];
+  const spotName=featured?.title || featured?.name || "Service";
+  const step=(n:number)=>setSpot(i=>(i+n+services.length)%services.length);
   const waLink = (text: string) =>
     whatsappNumber ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(text)}` : undefined;
   const whatsappUrl = waLink(`Hello ${business.businessName}, I would like to enquire about your services.`);
@@ -488,8 +516,25 @@ export default function Theme8Card({ business, viewCount }: { business: Theme8Bu
       className={`${styles.card} min-h-screen overflow-x-clip`}
       style={{ ["--t8-accent" as string]: accent }}
     >
+      <style>{`
+        .t8-card {animation:t8Reveal linear both;animation-timeline:view();animation-range:entry 0% entry 24%}
+        @keyframes t8Reveal{from{transform:translateY(26px) rotate(-1deg);opacity:.35}to{transform:none;opacity:1}}
+        @keyframes t8Slide{from{transform:translateX(14px);opacity:.3}to{transform:none;opacity:1}}
+        @supports not (animation-timeline:view()){.t8-card{animation:none}}
+        @media(prefers-reduced-motion:reduce){.t8-card,.t8-feature{animation:none!important}}
+      `}</style>
       <section className={styles.hero} aria-labelledby="t8-business-name">
         <JellyMascot color={accent} category={business.category} />
+        {featured && <div className="relative mx-auto -mt-2 flex items-center gap-1 rounded-[28px] bg-[#27182d] p-2 text-white shadow-xl" style={{width:"96%",touchAction:"pan-y"}}
+          onTouchStart={e=>{startX.current=e.touches[0].clientX}}
+          onTouchEnd={e=>{const d=startX.current-e.changedTouches[0].clientX;if(Math.abs(d)>45)step(Math.sign(d))}}>
+          {services.length>1 && <button type="button" className="grid size-10 shrink-0 place-items-center rounded-full bg-white/10" aria-label="Previous service" onClick={()=>step(-1)}><ChevronLeft size={20}/></button>}
+          <a key={spot} className="t8-feature flex min-w-0 flex-1 items-center justify-center gap-2 py-2 text-center" style={{animation:"t8Slide .32s ease-out",color:"white"}} href={`#t8service-${spot}`}>
+            {featured.image && <span className="relative block size-12 shrink-0 overflow-hidden rounded-2xl">{image(featured.image,spotName)}</span>}
+            <span aria-live="polite" className="min-w-0 break-words"><span className="block text-[10px] font-bold uppercase tracking-widest text-[#eed1ff]">Explore services · {spot+1}/{services.length}</span><strong className="block text-base leading-tight">{spotName}</strong></span>
+          </a>
+          {services.length>1 && <button type="button" className="grid size-10 shrink-0 place-items-center rounded-full bg-white/10" aria-label="Next service" onClick={()=>step(1)}><ChevronRight size={20}/></button>}
+        </div>}
         <div className={styles.identity} style={{ marginTop: 14 }}>
           <div className={styles.identityTop} style={{ minHeight: 0, justifyContent: "center" }}>
             {business.logo ? (
@@ -594,7 +639,7 @@ export default function Theme8Card({ business, viewCount }: { business: Theme8Bu
                 const title = service.title || service.name || "Service";
                 const enquiry = waLink(`Hello ${business.businessName}, I want to enquire about ${title}.`);
                 return (
-                  <article key={i} className="t8-card t8-hover overflow-hidden">
+                  <article key={i} id={`t8service-${i}`} className="t8-card t8-hover scroll-mt-6 overflow-hidden">
                     {service.image && (
                       <div className="relative aspect-[16/9]">{image(service.image, title)}</div>
                     )}
