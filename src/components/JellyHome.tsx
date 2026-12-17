@@ -255,6 +255,9 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [currency, setCurrency] = useState<"INR" | "USD">("INR");
   const [tab, setTab] = useState(1);
+  const [grabbing, setGrabbing] = useState(false);
+  const [hasDragged, setHasDragged] = useState(false);
+  const roleTextTimer = useRef<ReturnType<typeof setTimeout> | 0>(0);
   useEffect(() => {
     const loc = (navigator.language || "").toLowerCase();
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
@@ -270,7 +273,18 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
     body: [...ROLES[0].body] as RGB, bg: [...ROLES[0].bg] as RGB,
     wordX: 0, wordY: 0, wordSize: 120, wordOp: 1, wordText: "GROWX", wordRot: 0,
     squash: 0, squashV: 0, blink: 0, blinkT: 9, nextBlink: 2.4, doubleBlink: false, happy: 0,
-    morph: 1, morphDir: 1, wipe: null as null | { t: number; x: number; y: number; color: RGB; startedAt: number }, wipeTimer: 0 as ReturnType<typeof setTimeout> | 0,
+    morph: 1, morphDir: 1,
+    /* ONE transition timeline for Swap / autoplay / typing / carousel:
+       a single progress value drives squash, silhouette, body colour,
+       background disc, giant word and CSS vars together (~580ms), so the
+       background can never run ahead of the mascot, label or controls.
+       Rapid taps retarget from the CURRENT interpolated colours. */
+    trans: null as null | {
+      start: number; dur: number; progress: number; settled: boolean;
+      fromBody: RGB; toBody: RGB; fromBg: RGB; toBg: RGB;
+      fromWord: string; toWord: string;
+      fromVars: Record<string, RGB>; toVars: Record<string, RGB>;
+    },
     pointerX: 0.5, pointerY: 0.5,
     dragging: false, downX: 0, downY: 0, downAt: 0, moved: 0, dragDX: 0, dragDY: 0,
     pieces: [] as Piece[], merging: false, particles: [] as Particle[],
@@ -302,48 +316,70 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
     }
   }, []);
 
-  /** Switch morph target: vertex springs + feature spring do the rest. */
-  const setShape = useCallback((shape: Shape, key?: string) => {
+  const shapeVars = (shape: Shape): Record<string, RGB> => ({
+    "--ink": rgb(shape.ink), "--deep": rgb(shape.deep), "--accent": rgb(shape.accent),
+    "--glow": rgb(shape.accent), "--glass": [...shape.bg] as RGB,
+  });
+  const applyVars = useCallback((vars: Record<string, RGB>) => {
+    const root = rootRef.current;
+    if (!root) return;
+    Object.entries(vars).forEach(([k, v]) => root.style.setProperty(k, css(v)));
+  }, []);
+
+  /** Switch morph target. With `transition`, one 580ms timeline drives
+   *  squash -> silhouette/colour/background/word/vars -> damped settle.
+   *  Without it (scroll sections), colours snap vars and springs morph. */
+  const setShape = useCallback((shape: Shape, key?: string, transition = false) => {
     const s = S.current;
     const k = key ?? shape.id;
-    if (s.shapeKey === k) { s.shape = shape; return; }
+    if (s.shapeKey === k && !transition) { s.shape = shape; return; }
+    const reduced = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    s.reduced = reduced;
     s.prevShape = s.shape;
     s.shape = shape; s.shapeKey = k;
     s.featureT = 0; s.featureV = 0;
     s.morph = 0; s.morphDir = -s.morphDir; // stretched, rotated intermediate
-    s.squashV += 1.2;
-    const root = rootRef.current;
-    if (root) {
-      root.style.setProperty("--ink", shape.ink);
-      root.style.setProperty("--deep", shape.deep);
-      root.style.setProperty("--accent", shape.accent);
-      root.style.setProperty("--glow", shape.accent);
-      root.style.setProperty("--glass", shape.bg ? `rgb(${shape.bg[0]},${shape.bg[1]},${shape.bg[2]})` : "#ffffff");
+    if (transition && !reduced) {
+      /* Capture CURRENT interpolated colours: rapid taps retarget cleanly,
+         no stacked timers, no stale palette. */
+      const root = rootRef.current;
+      const curVar = (name: string, fallback: RGB): RGB => {
+        const v = root ? getComputedStyle(root).getPropertyValue(name).trim() : "";
+        const m = v.match(/rgba?\((\d+)[, ]+(\d+)[, ]+(\d+)/);
+        return m ? [Number(m[1]), Number(m[2]), Number(m[3])] as RGB : fallback;
+      };
+      const toVars = shapeVars(shape);
+      s.trans = {
+        start: performance.now(), dur: 580, progress: 0, settled: false,
+        fromBody: [...s.body] as RGB, toBody: [...shape.body] as RGB,
+        fromBg: [...s.bg] as RGB, toBg: [...shape.bg] as RGB,
+        fromWord: s.wordText, toWord: shape.word,
+        fromVars: Object.fromEntries(Object.entries(toVars).map(([name, v]) => [name, curVar(name, v)])),
+        toVars,
+      };
+      s.squashV += 1.5; // opening squash; settle bounce fires at 82%
+    } else {
+      s.trans = null;
+      s.squashV += reduced ? 0 : 1.2;
+      applyVars(shapeVars(shape));
+      if (reduced) { s.morph = 1; s.body = [...shape.body] as RGB; s.bg = [...shape.bg] as RGB; }
     }
-  }, []);
-
-  /* Background disc wipe expanding from behind the character on a
-     profession change (hero / carousel / typing), ~0.7s ease-out. */
-  const startWipe = useCallback((color: RGB) => {
-    const s = S.current;
-    if (s.reduced || typeof window === "undefined") return;
-    s.wipe = { t: 0, x: s.x || window.innerWidth / 2, y: s.y || window.innerHeight / 2, color, startedAt: performance.now() };
-    /* Safety net: the ring must never linger, even if frames stall. */
-    if (s.wipeTimer) clearTimeout(s.wipeTimer);
-    s.wipeTimer = setTimeout(() => {
-      if (S.current.wipe) { S.current.bg = [...S.current.wipe.color] as RGB; S.current.wipe = null; }
-      const el = wipeRef.current;
-      if (el) { el.style.opacity = "0"; el.style.clipPath = "circle(0px at 50% 50%)"; }
-    }, 1100);
-  }, []);
+  }, [applyVars]);
 
   const setRole = useCallback((i: number, clearTyped = false) => {
     const idx = ((i % ROLES.length) + ROLES.length) % ROLES.length;
     if (clearTyped) setTyped("");
     S.current.role = idx; S.current.letterShape = null;
-    setRoleIdx(idx); setShape(ROLES[idx]); startWipe(ROLES[idx].bg);
+    setShape(ROLES[idx], undefined, true);
+    /* Profession text (caption / placeholder / aria-live) switches at the
+       transition midpoint, on the same clock as word + palette. Rapid
+       taps clear the pending switch: only the final profession lands. */
+    if (roleTextTimer.current) clearTimeout(roleTextTimer.current);
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) setRoleIdx(idx);
+    else roleTextTimer.current = setTimeout(() => setRoleIdx(idx), 290);
     pop(480 + idx * 40);
-  }, [setShape, pop, startWipe]);
+  }, [setShape, pop]);
 
   /* Hero tap / Swap / auto-cycle rotate the curated subset only. */
   const advanceHero = useCallback(() => {
@@ -950,13 +986,25 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       const L = (a: number, b: number) => a + (b - a) * bt;
       const near = bt < 0.5 ? A : B;
       const targetShape = near.shape();
-      if (s.shapeKey !== (s.letterShape && near.id === "jelly-hero" ? "letter" : targetShape.id)) {
-        setShape(targetShape, s.letterShape && near.id === "jelly-hero" ? "letter" : undefined);
+      if (s.shapeKey !== (s.letterShape && near.id === "jelly-stage-hero" ? "letter" : targetShape.id)) {
+        setShape(targetShape, s.letterShape && near.id === "jelly-stage-hero" ? "letter" : undefined);
       }
       const desk = w >= 1024;
       /* Phone jelly +50% (owner: laptop size right, phone too small); smooth 768-1024 */
       const phoneScale = w < 768 ? 1.5 : w >= 1024 ? 1 : 1.5 - 0.5 * ((w - 768) / 256);
-      const tx = L(desk ? (A.xDesk ?? A.x) : A.x, desk ? (B.xDesk ?? B.x) : B.x) * w, ty = L(desk ? (A.yDesk ?? A.y) : A.y, desk ? (B.yDesk ?? B.y) : B.y) * h;
+      /* Hero/carousel: renderer + hit area anchor to the STAGE element
+         itself (rect centre, recomputed every frame on resize/scroll), so
+         the mascot sits in the reserved space between subtitle and form
+         and its lower half never slides behind the dark form. */
+      const stopTarget = (st: Stop): [number, number] => {
+        if (st.id === "jelly-stage-hero" || st.id === "jelly-stage-carousel") {
+          const el = document.getElementById(st.id);
+          if (el) { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }
+        }
+        return [(desk ? (st.xDesk ?? st.x) : st.x) * w, (desk ? (st.yDesk ?? st.y) : st.y) * h];
+      };
+      const [ax, ay] = stopTarget(A), [bx, by] = stopTarget(B);
+      const tx = L(ax, bx), ty = L(ay, by);
       const tr = Math.min(L(A.rVw, B.rVw) * phoneScale * w, desk ? 105 : 160, h * (desk ? 0.18 : 0.27)) * (1 - 0.045 * s.pieces.length);
       const trot = L(A.rot, B.rot);
       const sideOp = L(A.side, B.side), splitT = L(A.split, B.split);
@@ -969,7 +1017,25 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       const tilt = Math.max(-0.16, Math.min(0.16, -s.vx * 0.00035 + (s.dragging ? s.dragDX * 0.0006 : 0)));
       [s.rot, s.vrot] = spring(s.rot, s.vrot, trot + tilt, 7, 0.42, dt); // tilt lag
       [s.squash, s.squashV] = spring(s.squash, s.squashV, 0, 14, 0.35, dt);
-      s.morph = Math.min(1, s.morph + dt / 0.9); // morph ~0.9s
+      /* Single transition progress (Swap/autoplay/typing/carousel):
+         0-12% squash, 12-82% interpolate everything, 82-100% one damped
+         settle bounce. Scroll morphs keep the slower spring morph. */
+      let transK: number | null = null;
+      if (s.trans) {
+        const raw = s.reduced ? 1 : clamp01((now - s.trans.start) / s.trans.dur);
+        s.trans.progress = raw;
+        transK = smooth(clamp01((raw - 0.12) / 0.70));
+        s.morph = transK;
+        if (raw >= 0.82 && !s.trans.settled) { s.trans.settled = true; s.squashV += 2.0; }
+        if (raw >= 1) {
+          s.body = [...s.trans.toBody] as RGB; s.bg = [...s.trans.toBg] as RGB;
+          s.trans = null; transK = 1;
+          const wipeEl2 = wipeRef.current;
+          if (wipeEl2) { wipeEl2.style.opacity = "0"; wipeEl2.style.clipPath = "circle(0px at 50% 50%)"; }
+        }
+      } else {
+        s.morph = Math.min(1, s.morph + dt / 0.9); // scroll morph ~0.9s
+      }
       const morphEnv = s.reduced ? 0 : Math.sin(Math.PI * s.morph);
 
       /* --- per-vertex morph springs --- */
@@ -984,40 +1050,52 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       /* Features emerge staggered inside the morph, easeOutBack. */
       const featureScale = Math.max(0.3, easeOutBack(clamp01((s.featureT - 0.15) / 0.85)));
 
-      /* --- colour theming: body fast, background lags (liquid lag) --- */
-      const bodyK = 1 - Math.exp(-dt / 0.16), bgK = 1 - Math.exp(-dt / 0.45);
-      s.body = mixLch(s.body, s.shape.body, bodyK);
-      if (!s.wipe) s.bg = mixLch(s.bg, s.shape.bg, bgK); // hold old bg: disc edge stays visible
+      /* --- colour theming: during a transition EVERYTHING (body, disc
+         background, CSS vars for nav/form/controls) reads the same
+         progress value; outside it, body fast / background liquid-lag. --- */
+      const wipeEl = wipeRef.current;
+      if (s.trans && transK !== null) {
+        s.body = mixLch(s.trans.fromBody, s.trans.toBody, transK);
+        s.bg = [...s.trans.fromBg] as RGB; // old bg held; disc carries the new one
+        const vars: Record<string, RGB> = {};
+        Object.keys(s.trans.toVars).forEach((name) => {
+          vars[name] = mix(s.trans!.fromVars[name], s.trans!.toVars[name], transK!);
+        });
+        Object.entries(vars).forEach(([name, v]) => root.style.setProperty(name, css(v)));
+        if (wipeEl) {
+          const e = 1 - Math.pow(1 - transK, 3); // ease-out disc, same clock
+          wipeEl.style.backgroundColor = css(s.trans.toBg);
+          wipeEl.style.clipPath = `circle(${e * Math.hypot(w, h) * 1.4}px at ${s.x}px ${s.y}px)`;
+          wipeEl.style.opacity = "1";
+        }
+      } else {
+        const bodyK = 1 - Math.exp(-dt / 0.16), bgK = 1 - Math.exp(-dt / 0.45);
+        s.body = mixLch(s.body, s.shape.body, bodyK);
+        s.bg = mixLch(s.bg, s.shape.bg, bgK);
+        if (wipeEl) wipeEl.style.opacity = "0";
+      }
       root.style.backgroundColor = css(s.bg);
       document.body.style.backgroundColor = css(s.bg);
-      /* Disc wipe: new theme expands from behind the character. */
-      const wipeEl = wipeRef.current;
-      if (wipeEl) {
-        if (s.wipe) {
-          s.wipe.t = (now - s.wipe.startedAt) / 800; // wall-clock: always completes
-          const wt = clamp01(s.wipe.t); const e = 1 - Math.pow(1 - wt, 3) + Math.sin(wt * Math.PI) * 0.04 * wt; // ease-out, slight overshoot
-          wipeEl.style.backgroundColor = css(s.wipe.color);
-          wipeEl.style.clipPath = `circle(${e * Math.hypot(w, h) * 1.4}px at ${s.wipe.x}px ${s.wipe.y}px)`;
-          wipeEl.style.opacity = "1";
-          if (s.wipe.t >= 1) {
-            s.bg = [...s.wipe.color] as RGB; s.wipe = null;
-            wipeEl.style.opacity = "0"; wipeEl.style.clipPath = "circle(0px at 50% 50%)";
-          }
-        } else wipeEl.style.opacity = "0";
-      }
 
       /* --- giant word (fixed DOM behind canvas) --- */
       const wordEl = wordRef.current;
       if (wordEl) {
-        const wText = near.word();
+        /* During a transition the label switches at the midpoint, behind
+           the mascot (z-4 under canvas z-5), never over the face. */
+        const wText = s.trans && transK !== null
+          ? (transK < 0.5 ? s.trans.fromWord : s.trans.toWord)
+          : near.word();
         if (wText !== s.wordText) { s.wordText = wText; wordEl.textContent = wText; }
         const wk = 1 - Math.exp(-dt / 0.15); // ~150ms scroll-target lag
         s.wordX += (tx - s.wordX) * wk;
-        s.wordY += (L(desk ? (A.wordYDesk ?? A.wordY) : A.wordY, desk ? (B.wordYDesk ?? B.wordY) : B.wordY) * h - s.wordY) * wk;
+        s.wordY += ((near.id === "jelly-stage-hero" || near.id === "jelly-stage-carousel"
+          ? ty
+          : L(desk ? (A.wordYDesk ?? A.wordY) : A.wordY, desk ? (B.wordYDesk ?? B.wordY) : B.wordY) * h) - s.wordY) * wk;
         const fit = (w * 0.94) / Math.max(1, wText.length * 0.60);
         s.wordSize += (Math.min(L(A.wordSize, B.wordSize) * phoneScale * w, desk ? 93 : 140, fit) - s.wordSize) * wk;
         wordEl.style.color = css(mix(s.body, [0, 0, 0], 0.55), 0.78);
-        s.wordOp += (L(A.wordOp, B.wordOp) - s.wordOp) * wk;
+        const wordDip = s.trans && transK !== null ? 0.55 + 0.45 * Math.abs(2 * transK - 1) : 1;
+        s.wordOp += (L(A.wordOp, B.wordOp) * wordDip - s.wordOp) * wk;
         s.wordRot = morphEnv * 0.06 * s.morphDir; // word arcs during morph, settles straight
         wordEl.style.transform = `translate(-50%,-50%) translate(${s.wordX}px,${s.wordY}px) rotate(${s.wordRot}rad)`;
         wordEl.style.fontSize = `${s.wordSize}px`;
@@ -1169,7 +1247,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       /* hit button follows the body */
       const hit = hitRef.current;
       if (hit) {
-        const d = Math.max(72, s.r * 1.7); // generous invisible hit target, visual is small
+        const d = Math.min(150, Math.max(72, s.r * 1.7)); // generous, but stays inside the stage
         hit.style.width = `${d}px`; hit.style.height = `${d}px`;
         hit.style.transform = `translate(-50%,-50%) translate(${cx}px,${cy}px)`;
         hit.style.pointerEvents = heroZone ? "auto" : "none";
@@ -1189,7 +1267,8 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
   /* ==================== INTERACTIONS ==================== */
   const onPointerDown = (e: React.PointerEvent) => {
     const s = S.current;
-    s.dragging = true; s.downX = e.clientX; s.downY = e.clientY;
+    s.dragging = true; setGrabbing(true);
+    s.downX = e.clientX; s.downY = e.clientY;
     s.downAt = performance.now(); s.moved = 0; s.dragDX = 0; s.dragDY = 0;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
@@ -1199,6 +1278,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
     const dx = e.clientX - s.downX, dy = e.clientY - s.downY;
     const dist = Math.hypot(dx, dy);
     s.moved = Math.max(s.moved, dist);
+    if (dist > 14) setHasDragged(true);
     const cap = Math.min(window.innerWidth * 0.40, 340);
     const pull = Math.min(dist * 0.62, cap);
     const a = Math.atan2(dy, dx);
@@ -1210,26 +1290,37 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       for (let v = 0; v < N; v++) radii[v] = shape.profile((v / N) * TAU);
       const pc: Piece = {
         id: Date.now() + s.pieces.length, shape, prevShape: shape, radii, vel: new Float32Array(N),
-        x: s.x + s.dragDX, y: s.y + s.dragDY, vx: dx * 0.06, vy: dy * 0.06, happy: 1, born: s.t, morph: 1,
+        /* detach from the pulled edge, not the centre */
+        x: s.x + Math.cos(a) * s.r * 0.9 + s.dragDX * 0.6,
+        y: s.y + Math.sin(a) * s.r * 0.9 + s.dragDY * 0.6,
+        vx: dx * 0.06, vy: dy * 0.06, happy: 1, born: s.t, morph: 1,
       };
       s.pieces.push(pc);
       setPieceInfo(s.pieces.map((p) => ({ id: p.id, label: p.shape.label })));
       setSelected(s.pieces.length - 1);
       s.happy = 1; s.squashV += 2.6;
       burst(pc.x, pc.y, s.body, 12); pop(760);
-      s.dragging = false; s.dragDX = 0; s.dragDY = 0;
+      s.dragging = false; setGrabbing(false); s.dragDX = 0; s.dragDY = 0;
     }
+  };
+  /* Vertical touch scroll: browser takes the gesture (touch-pan-y) and
+     fires pointercancel — that is a scroll, never a tap or a swap. */
+  const onPointerCancel = () => {
+    const s = S.current;
+    s.dragging = false; setGrabbing(false);
+    s.dragDX = 0; s.dragDY = 0; s.moved = 0;
   };
   const onPointerUp = () => {
     const s = S.current;
     if (!s.dragging) return;
-    s.dragging = false;
+    s.dragging = false; setGrabbing(false);
     if (s.moved < 9 && performance.now() - s.downAt < 380) {
       s.happy = 1; s.squashV += 2.4;
       if (window.scrollY < window.innerHeight * 0.55 && !typed) advanceHero();
       else pop(560);
     } else {
-      s.squashV += 2.8; pop(420);
+      /* short pull: rebound only — drag release never swaps profession */
+      s.squashV += s.reduced ? 0 : 2.8; pop(420);
     }
     s.dragDX = 0; s.dragDY = 0;
   };
@@ -1273,7 +1364,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         setPieceInfo(s.pieces.map((p) => ({ id: p.id, label: p.shape.label })));
       } else {
         s.letterShape = letter;
-        setShape(letter, "letter"); startWipe(letter.bg);
+        setShape(letter, "letter", true);
       }
       s.squashV += 0.7; pop(500 + (hash % 300));
     }
@@ -1353,9 +1444,9 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       <canvas ref={canvasRef} className="pointer-events-none fixed inset-0 z-[5] h-full w-full" aria-hidden="true" />
       <button ref={hitRef} type="button"
         aria-label={`Card preview for ${role.label}. Activate to change profession.`}
-        className="fixed top-0 left-0 z-[45] cursor-pointer touch-pan-y rounded-full bg-transparent select-none"
+        className={`fixed top-0 left-0 z-[45] touch-pan-y rounded-full bg-transparent select-none ${grabbing ? "cursor-grabbing" : "cursor-grab"}`}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
+        onPointerUp={onPointerUp} onPointerCancel={onPointerCancel}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); S.current.happy = 1; advanceHero(); } }}
       />
 
@@ -1420,7 +1511,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
 
       <main className="relative">
         {/* 1 — HERO */}
-        <section id="jelly-hero" className="relative flex min-h-svh flex-col items-center px-4 pt-24 pb-10 text-center">
+        <section id="jelly-hero" className="relative flex min-h-svh flex-col items-center px-4 pt-24 pb-10 text-center md:pt-20">
           <div className={`jelly-open ${phase >= 2 ? "on" : ""} relative z-10 max-w-4xl`}>
             <p className="mb-5 inline-flex items-center gap-2 rounded-full bg-white/70 px-4 py-1.5 text-xs font-extrabold tracking-[0.18em] uppercase shadow-inner">
               <span className="size-2 rounded-full" style={{ background: "var(--accent)" }} />
@@ -1436,7 +1527,16 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
             </p>
           </div>
 
-          <div id="jelly-stage-hero" className="relative h-[27svh] w-full md:h-[20svh]">
+          {/* Responsive mascot stage between subtitle and form: tall enough
+              for the full silhouette + bounce at both sizes (phone dia
+              ~26vw, desktop dia capped 210px), so the form below never
+              covers the resting mascot. */}
+          <div id="jelly-stage-hero" className="relative h-[max(27svh,190px)] w-full md:h-[max(34svh,320px)]">
+            {!hasDragged && (
+              <p aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-10 text-center text-xs font-extrabold tracking-[0.18em] uppercase opacity-60">
+                Drag to play
+              </p>
+            )}
             {pieceInfo.length > 0 && (
               <button onClick={merge} aria-label="Merge pieces back"
                 className="jelly-pill absolute top-1 right-1 z-[46] flex size-10 items-center justify-center text-white shadow"
@@ -1458,7 +1558,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
                     S.current.happy = 1; S.current.squashV += 2.2; onType(typed); pop(700);
                   } else { S.current.letterShape = null; S.current.manualUntil = Date.now() + 9000; advanceHero(); }
                 }}
-                className="jelly-pill shrink-0 bg-white px-5 py-2.5 shadow" style={{ color: "var(--deep)" }}>
+                className="jelly-pill min-w-24 shrink-0 bg-white px-5 py-2.5 shadow" style={{ color: "var(--deep)" }}>
                 {typed.trim() ? "Apply" : "Swap"}
               </button>
             </div>
