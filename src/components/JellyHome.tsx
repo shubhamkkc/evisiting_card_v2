@@ -256,7 +256,6 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
   const [currency, setCurrency] = useState<"INR" | "USD">("INR");
   const [tab, setTab] = useState(1);
   const [grabbing, setGrabbing] = useState(false);
-  const [hasDragged, setHasDragged] = useState(false);
   const roleTextTimer = useRef<ReturnType<typeof setTimeout> | 0>(0);
   useEffect(() => {
     const loc = (navigator.language || "").toLowerCase();
@@ -282,7 +281,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
     trans: null as null | {
       start: number; dur: number; progress: number; settled: boolean;
       fromBody: RGB; toBody: RGB; fromBg: RGB; toBg: RGB;
-      fromWord: string; toWord: string;
+      fromWord: string; toWord: string; fromRadii: Float32Array;
       fromVars: Record<string, RGB>; toVars: Record<string, RGB>;
     },
     pointerX: 0.5, pointerY: 0.5,
@@ -353,7 +352,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         start: performance.now(), dur: 580, progress: 0, settled: false,
         fromBody: [...s.body] as RGB, toBody: [...shape.body] as RGB,
         fromBg: [...s.bg] as RGB, toBg: [...shape.bg] as RGB,
-        fromWord: s.wordText, toWord: shape.word,
+        fromWord: s.wordText, toWord: shape.word, fromRadii: new Float32Array(s.radii),
         fromVars: Object.fromEntries(Object.entries(toVars).map(([name, v]) => [name, curVar(name, v)])),
         toVars,
       };
@@ -401,13 +400,21 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
   useEffect(() => { S.current.paused = paused; }, [paused]);
   useEffect(() => { S.current.sound = sound; }, [sound]);
   useEffect(() => {
+    /* Pause only stops scheduling the NEXT change; it never freezes a
+       transition already running (the frame loop is not gated by paused).
+       Timeout chain (not interval): the 3.8s hold starts after the
+       previous 580ms transition has settled, and never fires mid-drag. */
     if (paused || typed) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const id = setInterval(() => {
-      if (Date.now() < S.current.manualUntil) return;
+    let id: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const st = S.current;
+      if (st.dragging || st.trans || Date.now() < st.manualUntil) { id = setTimeout(tick, 500); return; }
       if (window.scrollY < window.innerHeight * 0.55) advanceHero();
-    }, 3800);
-    return () => clearInterval(id);
+      id = setTimeout(tick, 3800);
+    };
+    id = setTimeout(tick, 3800);
+    return () => clearTimeout(id);
   }, [paused, typed, advanceHero]);
 
   /* ==================== THE ENGINE ==================== */
@@ -990,21 +997,37 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         setShape(targetShape, s.letterShape && near.id === "jelly-stage-hero" ? "letter" : undefined);
       }
       const desk = w >= 1024;
+      const scrollY = window.scrollY;
       /* Phone jelly +50% (owner: laptop size right, phone too small); smooth 768-1024 */
       const phoneScale = w < 768 ? 1.5 : w >= 1024 ? 1 : 1.5 - 0.5 * ((w - 768) / 256);
       /* Hero/carousel: renderer + hit area anchor to the STAGE element
          itself (rect centre, recomputed every frame on resize/scroll), so
          the mascot sits in the reserved space between subtitle and form
          and its lower half never slides behind the dark form. */
-      const stopTarget = (st: Stop): [number, number] => {
+      /* Document-space targets: the mascot belongs to its section stage,
+         exits with the hero as it scrolls away, then travels to the next
+         stage — it does not stay fixed in the viewport overlapping the
+         incoming heading/copy. Position travel is delayed (posT) so it
+         leaves with section A before arriving at section B; same-section
+         stops (split scrub) keep continuous blending. */
+      const stopDocTarget = (st: Stop, anchor: number): [number, number] => {
+        let x = (desk ? (st.xDesk ?? st.x) : st.x) * w;
         if (st.id === "jelly-stage-hero" || st.id === "jelly-stage-carousel") {
           const el = document.getElementById(st.id);
-          if (el) { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }
+          if (el) { const r = el.getBoundingClientRect(); x = r.left + r.width / 2; }
         }
-        return [(desk ? (st.xDesk ?? st.x) : st.x) * w, (desk ? (st.yDesk ?? st.y) : st.y) * h];
+        const docY = anchor + ((desk ? (st.yDesk ?? st.y) : st.y) - 0.55) * h;
+        return [x, docY];
       };
-      const [ax, ay] = stopTarget(A), [bx, by] = stopTarget(B);
-      const tx = L(ax, bx), ty = L(ay, by);
+      const [ax, aDocY] = stopDocTarget(A, anchors[i]);
+      const [bx, bDocY] = stopDocTarget(B, anchors[i + 1]);
+      const posT = A.id === B.id ? bt : smooth(clamp01((bt - 0.35) / 0.30));
+      const tx = ax + (bx - ax) * posT;
+      const ty = aDocY + (bDocY - aDocY) * posT - scrollY;
+      /* Fade while travelling between sections so it never sits over
+         headings/copy mid-scroll; full opacity at every stop. */
+      const transitAlpha = A.id === B.id ? 1
+        : 1 - 0.72 * Math.sin(Math.PI * clamp01((bt - 0.15) / 0.70));
       const tr = Math.min(L(A.rVw, B.rVw) * phoneScale * w, desk ? 105 : 160, h * (desk ? 0.18 : 0.27)) * (1 - 0.045 * s.pieces.length);
       const trot = L(A.rot, B.rot);
       const sideOp = L(A.side, B.side), splitT = L(A.split, B.split);
@@ -1021,15 +1044,23 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
          0-12% squash, 12-82% interpolate everything, 82-100% one damped
          settle bounce. Scroll morphs keep the slower spring morph. */
       let transK: number | null = null;
+      /* Scale/alpha envelope: exactly 1.0 at progress 1 and stays there.
+         Wall-clock progress completes in 580ms regardless of pause or
+         autoplay scheduling — pausing never freezes it mid-transition. */
+      let transScale = 1, transAlpha = 1;
       if (s.trans) {
         const raw = s.reduced ? 1 : clamp01((now - s.trans.start) / s.trans.dur);
         s.trans.progress = raw;
         transK = smooth(clamp01((raw - 0.12) / 0.70));
         s.morph = transK;
+        transScale = 1 - 0.05 * Math.sin(Math.PI * raw);
+        transAlpha = 1;
         if (raw >= 0.82 && !s.trans.settled) { s.trans.settled = true; s.squashV += 2.0; }
         if (raw >= 1) {
           s.body = [...s.trans.toBody] as RGB; s.bg = [...s.trans.toBg] as RGB;
-          s.trans = null; transK = 1;
+          s.morph = 1; s.featureT = 1; s.featureV = 0;
+          for (let v = 0; v < N; v++) { s.radii[v] = s.shape.profile((v / N) * TAU); s.vel[v] = 0; }
+          s.trans = null; transK = 1; transScale = 1; transAlpha = 1;
           const wipeEl2 = wipeRef.current;
           if (wipeEl2) { wipeEl2.style.opacity = "0"; wipeEl2.style.clipPath = "circle(0px at 50% 50%)"; }
         }
@@ -1038,15 +1069,26 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       }
       const morphEnv = s.reduced ? 0 : Math.sin(Math.PI * s.morph);
 
-      /* --- per-vertex morph springs --- */
+      /* --- per-vertex morph: transition timeline drives radii directly
+         so silhouette completes with the 580ms clock; scroll morphs use
+         springs. --- */
       let energy = 0;
-      for (let v = 0; v < N; v++) {
-        const target = s.shape.profile((v / N) * TAU);
-        [s.radii[v], s.vel[v]] = spring(s.radii[v], s.vel[v], target, 11, 0.42, dt);
-        energy += Math.abs(s.vel[v]);
+      if (s.trans && transK !== null) {
+        for (let v = 0; v < N; v++) {
+          const target = s.shape.profile((v / N) * TAU);
+          s.radii[v] = s.trans.fromRadii[v] + (target - s.trans.fromRadii[v]) * transK;
+          s.vel[v] = 0;
+        }
+        s.featureT = transK; s.featureV = 0;
+      } else {
+        for (let v = 0; v < N; v++) {
+          const target = s.shape.profile((v / N) * TAU);
+          [s.radii[v], s.vel[v]] = spring(s.radii[v], s.vel[v], target, 11, 0.42, dt);
+          energy += Math.abs(s.vel[v]);
+        }
+        energy /= N;
+        [s.featureT, s.featureV] = spring(s.featureT, s.featureV, 1, 10, 0.45, dt);
       }
-      energy /= N;
-      [s.featureT, s.featureV] = spring(s.featureT, s.featureV, 1, 10, 0.45, dt);
       /* Features emerge staggered inside the morph, easeOutBack. */
       const featureScale = Math.max(0.3, easeOutBack(clamp01((s.featureT - 0.15) / 0.85)));
 
@@ -1055,17 +1097,21 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
          progress value; outside it, body fast / background liquid-lag. --- */
       const wipeEl = wipeRef.current;
       if (s.trans && transK !== null) {
+        /* ONE progress value + ONE interpolation for silhouette tint,
+           background, disc, accents and label: the background can never
+           turn pink while the jelly/buttons are still blue. Disc radius
+           grows linearly with the same progress (no ease-out head start)
+           and its colour is the interpolated background, not the target. */
         s.body = mixLch(s.trans.fromBody, s.trans.toBody, transK);
-        s.bg = [...s.trans.fromBg] as RGB; // old bg held; disc carries the new one
+        s.bg = mixLch(s.trans.fromBg, s.trans.toBg, transK);
         const vars: Record<string, RGB> = {};
         Object.keys(s.trans.toVars).forEach((name) => {
-          vars[name] = mix(s.trans!.fromVars[name], s.trans!.toVars[name], transK!);
+          vars[name] = mixLch(s.trans!.fromVars[name], s.trans!.toVars[name], transK!);
         });
         Object.entries(vars).forEach(([name, v]) => root.style.setProperty(name, css(v)));
         if (wipeEl) {
-          const e = 1 - Math.pow(1 - transK, 3); // ease-out disc, same clock
-          wipeEl.style.backgroundColor = css(s.trans.toBg);
-          wipeEl.style.clipPath = `circle(${e * Math.hypot(w, h) * 1.4}px at ${s.x}px ${s.y}px)`;
+          wipeEl.style.backgroundColor = css(s.bg);
+          wipeEl.style.clipPath = `circle(${transK * Math.hypot(w, h) * 1.4}px at ${s.x}px ${s.y}px)`;
           wipeEl.style.opacity = "1";
         }
       } else {
@@ -1088,14 +1134,15 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         if (wText !== s.wordText) { s.wordText = wText; wordEl.textContent = wText; }
         const wk = 1 - Math.exp(-dt / 0.15); // ~150ms scroll-target lag
         s.wordX += (tx - s.wordX) * wk;
-        s.wordY += ((near.id === "jelly-stage-hero" || near.id === "jelly-stage-carousel"
-          ? ty
-          : L(desk ? (A.wordYDesk ?? A.wordY) : A.wordY, desk ? (B.wordYDesk ?? B.wordY) : B.wordY) * h) - s.wordY) * wk;
+        const aWordDocY = anchors[i] + ((desk ? (A.wordYDesk ?? A.wordY) : A.wordY) - 0.55) * h;
+        const bWordDocY = anchors[i + 1] + ((desk ? (B.wordYDesk ?? B.wordY) : B.wordY) - 0.55) * h;
+        const wordTargetY = aWordDocY + (bWordDocY - aWordDocY) * posT - scrollY;
+        s.wordY += (wordTargetY - s.wordY) * wk;
         const fit = (w * 0.94) / Math.max(1, wText.length * 0.60);
         s.wordSize += (Math.min(L(A.wordSize, B.wordSize) * phoneScale * w, desk ? 93 : 140, fit) - s.wordSize) * wk;
         wordEl.style.color = css(mix(s.body, [0, 0, 0], 0.55), 0.78);
         const wordDip = s.trans && transK !== null ? 0.55 + 0.45 * Math.abs(2 * transK - 1) : 1;
-        s.wordOp += (L(A.wordOp, B.wordOp) * wordDip - s.wordOp) * wk;
+        s.wordOp += (L(A.wordOp, B.wordOp) * wordDip * transitAlpha - s.wordOp) * wk;
         s.wordRot = morphEnv * 0.06 * s.morphDir; // word arcs during morph, settles straight
         wordEl.style.transform = `translate(-50%,-50%) translate(${s.wordX}px,${s.wordY}px) rotate(${s.wordRot}rad)`;
         wordEl.style.fontSize = `${s.wordSize}px`;
@@ -1209,7 +1256,8 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       /* main character */
       const dragDist = Math.hypot(s.dragDX, s.dragDY);
       const stretch = s.dragging ? Math.min(0.34, dragDist / Math.max(1, s.r) * 0.22) : 0;
-      drawBlob(cx, cy, s.r, { ...s.shape, body: s.body }, s.radii, {
+      drawBlob(cx, cy, s.r * transScale, { ...s.shape, body: s.body }, s.radii, {
+        alpha: transAlpha * transitAlpha,
         squash: s.squash * 0.55 - pinch, happy: s.happy, blink: s.blink, morphEnv,
         prevShape: s.prevShape, objectMix: smooth(s.morph),
         featureScale, eyeSqueeze: Math.min(1, energy * 3.2),
@@ -1268,6 +1316,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
   const onPointerDown = (e: React.PointerEvent) => {
     const s = S.current;
     s.dragging = true; setGrabbing(true);
+    s.manualUntil = Date.now() + 3000; // autoplay never fires during/after drag
     s.downX = e.clientX; s.downY = e.clientY;
     s.downAt = performance.now(); s.moved = 0; s.dragDX = 0; s.dragDY = 0;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -1278,13 +1327,13 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
     const dx = e.clientX - s.downX, dy = e.clientY - s.downY;
     const dist = Math.hypot(dx, dy);
     s.moved = Math.max(s.moved, dist);
-    if (dist > 14) setHasDragged(true);
     const cap = Math.min(window.innerWidth * 0.40, 340);
     const pull = Math.min(dist * 0.62, cap);
     const a = Math.atan2(dy, dx);
     s.dragDX = Math.cos(a) * pull; s.dragDY = Math.sin(a) * pull;
     /* tear off a piece */
-    if (dist > Math.min(window.innerWidth * 0.22, 190) && s.pieces.length < 6 && !s.merging) {
+    const tearDist = window.innerWidth < 768 ? 120 : 220; // short/moderate pull rebounds; strong pull detaches
+    if (dist > tearDist && s.pieces.length < 6 && !s.merging) {
       const shape = s.letterShape ?? ROLES[s.role];
       const radii = new Float32Array(N);
       for (let v = 0; v < N; v++) radii[v] = shape.profile((v / N) * TAU);
@@ -1307,12 +1356,14 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
      fires pointercancel — that is a scroll, never a tap or a swap. */
   const onPointerCancel = () => {
     const s = S.current;
+    s.manualUntil = Date.now() + 3000;
     s.dragging = false; setGrabbing(false);
     s.dragDX = 0; s.dragDY = 0; s.moved = 0;
   };
   const onPointerUp = () => {
     const s = S.current;
     if (!s.dragging) return;
+    s.manualUntil = Date.now() + 3000;
     s.dragging = false; setGrabbing(false);
     if (s.moved < 9 && performance.now() - s.downAt < 380) {
       s.happy = 1; s.squashV += 2.4;
@@ -1469,7 +1520,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
           </span>
           <span className="flex flex-col">
             <span className="jelly-display text-base whitespace-nowrap sm:text-xl">
-              Grow<span style={{ color: "var(--accent)" }}>X</span> Digital Card
+              Grow<span style={{ color: "var(--accent)" }}>X</span><span className="hidden min-[430px]:inline"> Digital Card</span>
             </span>
             <span className="mt-0.5 hidden text-[9px] font-extrabold tracking-[0.25em] uppercase opacity-50 sm:block">By GrowX Digitech</span>
           </span>
@@ -1490,7 +1541,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
             <Link href="#faq" className="jelly-nav-link jelly-display px-3 py-2 text-sm">FAQ</Link>
             <Link href="/login" className="jelly-nav-link jelly-display px-3 py-2 text-sm">Login</Link>
           </span>
-          <Link href="/signup" className={`${pill} hidden px-4 py-2.5 text-xs text-white sm:inline-block sm:px-5 sm:text-sm`} style={{ background: "var(--deep)" }}>Create Free Card</Link>
+          <Link href="/signup" className={`${pill} hidden px-5 py-2.5 text-sm whitespace-nowrap text-white lg:inline-block`} style={{ background: "var(--deep)" }}>Create Free Card</Link>
           <button type="button" onClick={() => setMenuOpen((v) => !v)} aria-expanded={menuOpen} aria-controls="jelly-mobile-menu" aria-label={menuOpen ? "Close menu" : "Open menu"}
             onKeyDown={(e) => { if (e.key === "Escape") setMenuOpen(false); }}
             className="jelly-pill jelly-nav-btn flex size-11 items-center justify-center lg:hidden">
@@ -1532,11 +1583,9 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
               ~26vw, desktop dia capped 210px), so the form below never
               covers the resting mascot. */}
           <div id="jelly-stage-hero" className="relative h-[max(27svh,190px)] w-full md:h-[max(34svh,320px)]">
-            {!hasDragged && (
-              <p aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-10 text-center text-xs font-extrabold tracking-[0.18em] uppercase opacity-60">
-                Drag to play
-              </p>
-            )}
+            <p aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-10 text-center text-xs font-extrabold tracking-[0.18em] uppercase opacity-60">
+              Drag to play
+            </p>
             {pieceInfo.length > 0 && (
               <button onClick={merge} aria-label="Merge pieces back"
                 className="jelly-pill absolute top-1 right-1 z-[46] flex size-10 items-center justify-center text-white shadow"
