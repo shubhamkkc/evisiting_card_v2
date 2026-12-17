@@ -220,8 +220,8 @@ type Piece = {
 };
 type Particle = { x: number; y: number; vx: number; vy: number; life: number; r: number; color: RGB };
 type Stop = {
-  id: string; anchorOff: number; stage?: boolean; x: number; y: number; xDesk?: number; rVw: number; rot: number;
-  shape: () => Shape; word: () => string; wordY: number; wordSize: number; wordOp: number;
+  id: string; anchorOff: number; stage?: boolean; x: number; y: number; xDesk?: number; yDesk?: number; rVw: number; rot: number;
+  shape: () => Shape; word: () => string; wordY: number; wordYDesk?: number; wordSize: number; wordOp: number;
   side: number; split: number;
 };
 
@@ -399,13 +399,16 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       { id: "jelly-stage-hero", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.0875, rot: 0, shape: heroShape, word: () => heroShape().word, wordY: 0.55, wordSize: 0.0925, wordOp: 0.82, side: 0, split: 0 },
       { id: "jelly-stage-carousel", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.0825, rot: 0, shape: () => ROLES[s.role], word: () => ROLES[s.role].word, wordY: 0.55, wordSize: 0.0825, wordOp: 0.72, side: 1, split: 0 },
       { id: "jelly-stage-day-intro", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.09, rot: -0.06, shape: () => ROLES[0], word: () => "ONE DAY", wordY: 0.55, wordSize: 0.085, wordOp: 1, side: 0, split: 0 },
+      /* Day stops anchor to the TEXT block centre: jelly sits beside the text
+         (desktop, opposite side, same height) / below it in its stage band
+         (phone) — never sunk to the bottom edge. */
       ...DAY.map((d, i): Stop => ({
-        id: `jelly-day-${i}`, anchorOff: 0.55, x: 0.5, xDesk: i % 2 ? 0.26 : 0.74, y: 0.90, rVw: 0.125, rot: i % 2 ? 0.1 : -0.1,
-        shape: () => roleById(d.role), word: () => d.word, wordY: 0.86, wordSize: 0.085, wordOp: 1, side: 0, split: 0,
+        id: `jelly-day-text-${i}`, anchorOff: 0, stage: true, x: 0.5, xDesk: i % 2 ? 0.26 : 0.74, y: 0.70, yDesk: 0.50, rVw: 0.125, rot: i % 2 ? 0.1 : -0.1,
+        shape: () => roleById(d.role), word: () => d.word, wordY: 0.70, wordYDesk: 0.50, wordSize: 0.085, wordOp: 0.85, side: 0, split: 0,
       })),
-      { id: "jelly-split", anchorOff: 0.32, x: 0.5, y: 0.55, rVw: 0.08, rot: 0, shape: () => ROLES[0], word: () => "POWERS", wordY: 0.55, wordSize: 0.095, wordOp: 1, side: 0, split: 0 },
-      { id: "jelly-split", anchorOff: 1.08, x: 0.5, y: 0.55, rVw: 0.0675, rot: 0.05, shape: () => ROLES[0], word: () => "POWERS", wordY: 0.55, wordSize: 0.095, wordOp: 1, side: 0, split: 1 },
-      { id: "jelly-split", anchorOff: 1.78, x: 0.5, y: 0.55, rVw: 0.0875, rot: 0, shape: () => ROLES[0], word: () => "ONE CARD", wordY: 0.55, wordSize: 0.0875, wordOp: 1, side: 0, split: 0 },
+      { id: "jelly-split", anchorOff: 0.30, x: 0.5, y: 0.55, rVw: 0.08, rot: 0, shape: () => ROLES[0], word: () => "POWERS", wordY: 0.55, wordSize: 0.095, wordOp: 1, side: 0, split: 0 },
+      { id: "jelly-split", anchorOff: 0.66, x: 0.5, y: 0.55, rVw: 0.0675, rot: 0.05, shape: () => ROLES[0], word: () => "POWERS", wordY: 0.55, wordSize: 0.095, wordOp: 1, side: 0, split: 1 },
+      { id: "jelly-split", anchorOff: 1.05, x: 0.5, y: 0.55, rVw: 0.0875, rot: 0, shape: () => ROLES[0], word: () => "ONE CARD", wordY: 0.55, wordSize: 0.0875, wordOp: 1, side: 0, split: 0 },
       { id: "jelly-stage-demos", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.08, rot: 0.06, shape: () => ROLES[8], word: () => "LIVE", wordY: 0.55, wordSize: 0.085, wordOp: 1, side: 0, split: 0 },
       { id: "jelly-stage-steps", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.08, rot: -0.06, shape: () => ROLES[1], word: () => "STEPS", wordY: 0.55, wordSize: 0.085, wordOp: 1, side: 0, split: 0 },
       { id: "jelly-stage-features", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.08, rot: 0.06, shape: () => ROLES[6], word: () => "SMART", wordY: 0.55, wordSize: 0.085, wordOp: 1, side: 0, split: 0 },
@@ -413,15 +416,15 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       { id: "jelly-stage-approval", anchorOff: 0, stage: true, x: 0.5, xDesk: 0.74, y: 0.55, rVw: 0.105, rot: 0,
         shape: () => (s.approvalShape ? SPECIAL[s.approvalShape] : ROLES[0]),
         word: () => (s.approvalShape ? SPECIAL[s.approvalShape].word : "BOSS"), wordY: 0.55, wordSize: 0.105, wordOp: 1, side: 0, split: 0 },
-      { id: "jelly-approval", anchorOff: 1.02, x: 0.87, y: 0.18, rVw: 0.0475, rot: 0.08,
+      { id: "jelly-approval", anchorOff: 0.85, x: 0.87, y: 0.32, rVw: 0.0475, rot: 0.08,
         shape: () => (s.approvalShape ? SPECIAL[s.approvalShape] : ROLES[0]),
-        word: () => (s.approvalShape ? SPECIAL[s.approvalShape].word : "BOSS"), wordY: 0.18, wordSize: 0.065, wordOp: 0.22, side: 0, split: 0 },
+        word: () => (s.approvalShape ? SPECIAL[s.approvalShape].word : "BOSS"), wordY: 0.32, wordSize: 0.065, wordOp: 0.22, side: 0, split: 0 },
       { id: "jelly-stage-pricing", anchorOff: 0, stage: true, x: 0.5, xDesk: 0.76, y: 0.55, rVw: 0.11, rot: 0, shape: () => SPECIAL.coin, word: () => "₹499", wordY: 0.55, wordSize: 0.105, wordOp: 0.85, side: 0, split: 0 },
-      { id: "jelly-pricing", anchorOff: 1.25, x: 0.87, y: 0.18, rVw: 0.0475, rot: -0.08, shape: () => SPECIAL.coin, word: () => "₹499", wordY: 0.18, wordSize: 0.065, wordOp: 0.22, side: 0, split: 0 },
-      { id: "jelly-pricing", anchorOff: 2.35, x: 0.13, y: 0.18, rVw: 0.0475, rot: 0.08, shape: () => SPECIAL.coin, word: () => "₹499", wordY: 0.18, wordSize: 0.065, wordOp: 0.22, side: 0, split: 0 },
+      { id: "jelly-pricing", anchorOff: 1.0, x: 0.87, y: 0.32, rVw: 0.0475, rot: -0.08, shape: () => SPECIAL.coin, word: () => "₹499", wordY: 0.32, wordSize: 0.065, wordOp: 0.22, side: 0, split: 0 },
+      { id: "jelly-pricing", anchorOff: 1.85, x: 0.13, y: 0.32, rVw: 0.0475, rot: 0.08, shape: () => SPECIAL.coin, word: () => "₹499", wordY: 0.32, wordSize: 0.065, wordOp: 0.22, side: 0, split: 0 },
       { id: "jelly-stage-faq", anchorOff: 0, stage: true, x: 0.5, xDesk: 0.24, y: 0.55, rVw: 0.11, rot: -0.05, shape: () => SPECIAL.question, word: () => "Hmm", wordY: 0.55, wordSize: 0.11, wordOp: 1, side: 0, split: 0 },
-      { id: "jelly-faq", anchorOff: 1.15, x: 0.87, y: 0.18, rVw: 0.05, rot: 0.1, shape: () => SPECIAL.question, word: () => "Hmm", wordY: 0.18, wordSize: 0.07, wordOp: 0.3, side: 0, split: 0 },
-      { id: "jelly-faq", anchorOff: 2.3, x: 0.13, y: 0.18, rVw: 0.05, rot: -0.1, shape: () => SPECIAL.question, word: () => "Hmm", wordY: 0.18, wordSize: 0.07, wordOp: 0.3, side: 0, split: 0 },
+      { id: "jelly-faq", anchorOff: 0.95, x: 0.87, y: 0.32, rVw: 0.05, rot: 0.1, shape: () => SPECIAL.question, word: () => "Hmm", wordY: 0.32, wordSize: 0.07, wordOp: 0.3, side: 0, split: 0 },
+      { id: "jelly-faq", anchorOff: 1.75, x: 0.13, y: 0.32, rVw: 0.05, rot: -0.1, shape: () => SPECIAL.question, word: () => "Hmm", wordY: 0.32, wordSize: 0.07, wordOp: 0.3, side: 0, split: 0 },
       { id: "jelly-stage-footer", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.11, rot: 0, shape: () => ROLES[0], word: () => "GROWX", wordY: 0.55, wordSize: 0.11, wordOp: 1, side: 0, split: 0 },
     ];
 
@@ -435,6 +438,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       canvas.style.height = `${window.innerHeight}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       gl?.resize(window.innerWidth, window.innerHeight, dpr);
+      anchorCache = []; // recompute stop anchors for new viewport
       if (!s.started) { s.x = window.innerWidth / 2; s.y = window.innerHeight / 2; s.started = true; }
     };
     resize();
@@ -935,7 +939,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         setShape(targetShape, s.letterShape && near.id === "jelly-hero" ? "letter" : undefined);
       }
       const desk = w >= 1024;
-      const tx = L(desk ? (A.xDesk ?? A.x) : A.x, desk ? (B.xDesk ?? B.x) : B.x) * w, ty = L(A.y, B.y) * h;
+      const tx = L(desk ? (A.xDesk ?? A.x) : A.x, desk ? (B.xDesk ?? B.x) : B.x) * w, ty = L(desk ? (A.yDesk ?? A.y) : A.y, desk ? (B.yDesk ?? B.y) : B.y) * h;
       const tr = Math.min(L(A.rVw, B.rVw) * w, 105, h * 0.18) * (1 - 0.045 * s.pieces.length);
       const trot = L(A.rot, B.rot);
       const sideOp = L(A.side, B.side), splitT = L(A.split, B.split);
@@ -992,7 +996,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         if (wText !== s.wordText) { s.wordText = wText; wordEl.textContent = wText; }
         const wk = 1 - Math.exp(-dt / 0.15); // ~150ms scroll-target lag
         s.wordX += (tx - s.wordX) * wk;
-        s.wordY += (L(A.wordY, B.wordY) * h - s.wordY) * wk;
+        s.wordY += (L(desk ? (A.wordYDesk ?? A.wordY) : A.wordY, desk ? (B.wordYDesk ?? B.wordY) : B.wordY) * h - s.wordY) * wk;
         const fit = (w * 0.94) / Math.max(1, wText.length * 0.60);
         s.wordSize += (Math.min(L(A.wordSize, B.wordSize) * w, 93, fit) - s.wordSize) * wk;
         wordEl.style.color = css(mix(s.body, [0, 0, 0], 0.55), 0.78);
@@ -1467,12 +1471,12 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         </div>
         {DAY.map((d, i) => (
           <section key={d.time} id={`jelly-day-${i}`} className={`relative flex min-h-[64svh] flex-col items-center overflow-hidden px-4 pt-20 text-center ${i % 2 ? "md:items-end md:text-right" : "md:items-start md:text-left"}`}>
-            <div className="relative z-10 max-w-xl md:px-10">
+            <div id={`jelly-day-text-${i}`} className="relative z-10 max-w-xl md:px-10">
               <p className="jelly-display mx-auto mb-6 w-fit max-w-full rounded-full px-6 py-3 text-white shadow-2xl" style={{ background: "var(--deep)" }}>{d.prompt}</p>
               <h3 className="jelly-display mb-3 text-4xl md:text-5xl">{d.title}</h3>
               <p className="jelly-copy text-lg font-semibold opacity-85">{d.body}</p>
             </div>
-            <div className="jelly-display pointer-events-none absolute bottom-[4svh] left-1/2 z-0 -translate-x-1/2 text-[10svh] leading-none whitespace-nowrap blur-[2px] select-none" style={{ color: "var(--deep)", opacity: 0.16 }} aria-hidden="true">
+            <div className={`jelly-display pointer-events-none absolute top-[62%] left-1/2 z-0 -translate-x-1/2 -translate-y-1/2 text-[10svh] leading-none whitespace-nowrap blur-[2px] select-none md:top-1/2 ${i % 2 ? "md:left-[26%]" : "md:left-[74%]"}`} style={{ color: "var(--deep)", opacity: 0.16 }} aria-hidden="true">
               {d.time}
             </div>
           </section>
