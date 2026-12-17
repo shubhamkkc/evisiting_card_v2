@@ -103,12 +103,7 @@ float sdTri(vec2 p, vec2 a, vec2 b, vec2 c){
 /* Full object silhouettes in R units (y down). The body IS the object. */
 float objectSDF(float id, vec2 p){
   if (id < 0.5) return length(p) - 1.0;                                   // sphere
-  if (id < 1.5){                                                          // hardhat
-    float dome = max(sdCircle(p - vec2(0.0, 0.18), 0.92), p.y - 0.18);
-    float brim = sdRoundBox(p - vec2(0.0, 0.26), vec2(1.06, 0.13), 0.12);
-    float ridge = sdRoundBox(p - vec2(0.0, -0.70), vec2(0.17, 0.24), 0.14);
-    return smin(smin(dome, brim, 0.10), ridge, 0.10);
-  }
+  if (id < 1.5) return sdRoundBox(p, vec2(1.06, 0.86), 0.20);             // browser window
   if (id < 2.5){                                                          // camera
     float body = sdRoundBox(p - vec2(0.0, 0.10), vec2(1.08, 0.80), 0.24);
     float finder = sdRoundBox(p - vec2(-0.42, -0.80), vec2(0.36, 0.20), 0.12);
@@ -154,9 +149,10 @@ float objectSDF(float id, vec2 p){
   if (id < 10.5){                                                         // open book
     vec2 lp = rotm(0.10) * (p - vec2(-0.52, 0.02));
     vec2 rp = rotm(-0.10) * (p - vec2(0.52, 0.02));
+    float cover = sdRoundBox(p - vec2(0.0, 0.06), vec2(1.04, 0.80), 0.10);
     float book = smin(sdRoundBox(lp, vec2(0.54, 0.74), 0.10),
                       sdRoundBox(rp, vec2(0.54, 0.74), 0.10), 0.10);
-    return max(book, -sdCircle(p - vec2(0.0, -0.82), 0.24));
+    return smin(cover, book, 0.06);
   }
   if (id < 11.5){                                                         // cloche
     float dome = max(sdCircle(p - vec2(0.0, 0.38), 1.0), p.y - 0.38);
@@ -213,6 +209,30 @@ float objectSDF(float id, vec2 p){
     float base = sdEllipse(p - vec2(0.0, 0.66), vec2(0.95, 0.34));
     return smin(smin(c, side, 0.16), base, 0.14);
   }
+  if (id < 21.5){                                                         // chat bubble
+    float body = sdRoundBox(p - vec2(0.0, -0.14), vec2(1.02, 0.80), 0.34);
+    float tail = sdTri(p, vec2(-0.78, 0.42), vec2(-0.10, 0.62), vec2(-0.72, 1.16));
+    return smin(body, tail, 0.14);
+  }
+  if (id < 22.5){                                                         // calendar
+    float body = sdRoundBox(p - vec2(0.0, 0.08), vec2(0.94, 0.90), 0.16);
+    float r1 = sdRoundBox(p - vec2(-0.48, -0.86), vec2(0.11, 0.24), 0.09);
+    float r2 = sdRoundBox(p - vec2(0.48, -0.86), vec2(0.11, 0.24), 0.09);
+    return smin(body, smin(r1, r2, 0.06), 0.08);
+  }
+  if (id < 23.5){                                                         // star
+    float ang = atan(p.y, p.x) + 1.5708;
+    float seg = 6.28318 / 5.0;
+    float a2 = mod(ang, seg) - seg * 0.5;
+    float rr = 0.82 + 0.34 * pow(max(0.0, cos(a2 * 2.5)), 1.2);
+    return length(p) - rr;
+  }
+  if (id < 24.5){                                                         // shopping bag
+    float body = sdRoundBox(p - vec2(0.0, 0.22), vec2(0.86, 0.80), 0.16);
+    float handle = abs(sdCircle(p - vec2(0.0, -0.58), 0.40)) - 0.085;
+    handle = max(handle, p.y + 0.58);
+    return smin(body, handle, 0.08);
+  }
   return length(p) - 0.46;                                                // glyph blob
 }
 
@@ -221,11 +241,22 @@ vec4 objectDetail(float id, vec2 p, vec3 base, float time){
   vec3 ink = vec3(0.14, 0.07, 0.03);
   vec3 white = vec3(0.98);
   float a = 0.0; vec3 col = white;
-  if (id > 0.5 && id < 1.5){           // hardhat brim + ridge shading
-    float brim = sdRoundBox(p - vec2(0.0, 0.26), vec2(1.06, 0.13), 0.12);
-    float ridge = sdRoundBox(p - vec2(0.0, -0.70), vec2(0.17, 0.24), 0.14);
-    a = smoothstep(0.02, -0.02, min(brim, ridge)) * 0.38;
-    col = mix(base, vec3(1.0), 0.45);
+  if (id > 0.5 && id < 1.5){           // browser: top bar, dots, layout blocks
+    float bar = sdRoundBox(p - vec2(0.0, -0.66), vec2(1.06, 0.20), 0.16);
+    a = smoothstep(0.02, -0.02, bar) * 0.92;
+    col = vec3(0.99);
+    float dots = min(sdCircle(p - vec2(-0.78, -0.66), 0.085),
+                 min(sdCircle(p - vec2(-0.50, -0.66), 0.085), sdCircle(p - vec2(-0.22, -0.66), 0.085)));
+    float da = smoothstep(0.015, -0.015, dots);
+    col = mix(col, vec3(1.0, 0.35, 0.35), da); a = max(a, da);
+    float addr = sdRoundBox(p - vec2(0.42, -0.66), vec2(0.42, 0.10), 0.09);
+    float aa2 = smoothstep(0.015, -0.015, addr) * 0.55;
+    col = mix(col, ink, aa2); a = max(a, aa2);
+    float blocks = min(sdRoundBox(p - vec2(-0.44, 0.48), vec2(0.42, 0.13), 0.07),
+                   min(sdRoundBox(p - vec2(0.44, 0.48), vec2(0.42, 0.13), 0.07),
+                       sdRoundBox(p - vec2(0.0, 0.72), vec2(0.86, 0.11), 0.06)));
+    float ba2 = smoothstep(0.015, -0.015, blocks) * 0.88;
+    col = mix(col, white, ba2); a = max(a, ba2);
   } else if (id > 1.5 && id < 2.5){    // camera lens + flash
     float ring = abs(sdCircle(p - vec2(0.0, 0.42), 0.30)) - 0.05;
     float pupil = sdCircle(p - vec2(0.0, 0.42), 0.16);
@@ -265,7 +296,7 @@ vec4 objectDetail(float id, vec2 p, vec3 base, float time){
   } else if (id > 8.5 && id < 9.5){    // dumbbell plate stripes
     float st = min(sdRoundBox(p - vec2(-0.74, 0.0), vec2(0.05, 0.55), 0.04),
                    sdRoundBox(p - vec2(0.74, 0.0), vec2(0.05, 0.55), 0.04));
-    a = smoothstep(0.015, -0.015, st) * 0.55;
+    a = smoothstep(0.015, -0.015, st) * 0.85;
   } else if (id > 9.5 && id < 10.5){   // book spine + lines
     float spine = sdSegment(p, vec2(0.0, -0.55), vec2(0.0, 0.68)) - 0.018;
     float lines = min(
@@ -273,7 +304,7 @@ vec4 objectDetail(float id, vec2 p, vec3 base, float time){
           sdSegment(p, vec2(0.24, 0.22), vec2(0.78, 0.22))),
       min(sdSegment(p, vec2(-0.78, 0.42), vec2(-0.24, 0.42)),
           sdSegment(p, vec2(0.24, 0.42), vec2(0.78, 0.42)))) - 0.016;
-    a = smoothstep(0.012, -0.012, min(spine, lines)) * 0.45;
+    a = smoothstep(0.012, -0.012, min(spine, lines)) * 0.70;
     col = ink;
   } else if (id > 10.5 && id < 11.5){  // cloche tray shine
     a = smoothstep(0.015, -0.015, sdRoundBox(p - vec2(0.0, 0.54), vec2(1.12, 0.045), 0.04)) * 0.5;
@@ -336,6 +367,22 @@ vec4 objectDetail(float id, vec2 p, vec3 base, float time){
                       sdSegment(p, vec2(0.72, -0.35), vec2(0.25, 0.50)))) - 0.016;
     a = smoothstep(0.012, -0.012, lines) * 0.30;
     col = ink;
+  }
+  else if (id > 20.5 && id < 21.5){  // chat dots
+    float dots = min(sdCircle(p - vec2(-0.42, 0.34), 0.11),
+                 min(sdCircle(p - vec2(0.0, 0.34), 0.11), sdCircle(p - vec2(0.42, 0.34), 0.11)));
+    a = smoothstep(0.015, -0.015, dots);
+  } else if (id > 21.5 && id < 22.5){  // calendar header + date dots
+    float head = sdRoundBox(p - vec2(0.0, -0.58), vec2(0.94, 0.24), 0.14);
+    a = smoothstep(0.02, -0.02, head) * 0.92;
+    float dots = 1e5;
+    for (int r = 0; r < 2; r++) for (int c = 0; c < 3; c++)
+      dots = min(dots, sdCircle(p - vec2(-0.5 + float(c) * 0.5, 0.42 + float(r) * 0.34), 0.09));
+    float da = smoothstep(0.015, -0.015, dots) * 0.9;
+    col = mix(col, white, da); a = max(a, da);
+  } else if (id > 23.5 && id < 24.5){  // bag stripe
+    float stripe = sdRoundBox(p - vec2(0.0, 0.58), vec2(0.86, 0.12), 0.06);
+    a = smoothstep(0.015, -0.015, stripe) * 0.9;
   }
   return vec4(col, a);
 }
@@ -409,12 +456,12 @@ void main(){
     vec2 refrOff = nrm * R * 0.34 * (1.0 - thickCurve * 0.75)
                  + vec2(-2.0 * (px.x - uWordBox.x), 0.0) * 0.16 * (1.0 - thickCurve);
     vec4 wordRefr = wordSample(px, refrOff);
-    float refrAmt = wordRefr.a * (0.85 - thickCurve * 0.62);
+    float refrAmt = wordRefr.a * (0.52 - thickCurve * 0.38);
 
     // Beer-Lambert style absorption: pale thin edges, saturated centre,
     // dark bottom rim grounds the body
-    vec3 pale = mix(base, vec3(1.0), 0.62);
-    vec3 col = mix(pale, base, 0.25 + thickCurve * 0.75);
+    vec3 pale = mix(base, vec3(1.0), 0.42);
+    vec3 col = mix(pale, base, 0.38 + thickCurve * 0.62);
     col = mix(col, base * 0.62, smoothstep(0.25, 1.0, q.y / R) * 0.55);
     col = mix(col, mix(base, vec3(1.0), 0.30), smoothstep(0.2, -0.9, q.y / R) * 0.35);
     // refracted word darkens/tints through the gel
