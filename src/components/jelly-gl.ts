@@ -407,7 +407,7 @@ void main(){
     float R = ent.z;
     if (R < 1.0 || ent.w <= 0.003) continue;
     vec2 dxy = px - ent.xy;
-    if (length(dxy) > R * 2.3) continue;
+    if (length(dxy) > R * 2.6) continue;
     vec4 par = uParam[i];
     vec3 base = uColor[i].rgb;
     float seed = uFeat[i].y;
@@ -420,7 +420,10 @@ void main(){
     vec4 obj = uObj[i];
     vec2 op = qs / R;
     float omix = smoothstep(0.0, 1.0, clamp(obj.z, 0.0, 1.0));
-    float dObj = mix(objectSDF(obj.y, op), objectSDF(obj.x, op), omix);
+    float dPrev = objectSDF(obj.y, op), dNew = objectSDF(obj.x, op);
+    // smooth-min union blend: silhouettes melt into each other mid-morph
+    float dObj = (omix <= 0.001 || omix >= 0.999) ? mix(dPrev, dNew, omix)
+      : smin(dPrev + (omix - 0.5) * 0.55, dNew - (omix - 0.5) * 0.55, 0.42 * sin(3.14159 * omix));
     float wob = sin(3.0 * theta + uTime * 1.9) * 0.012 + sin(5.0 * theta - uTime * 1.5) * 0.009;
     float d = (dObj - wob) * R * min(par.x, par.y);
     if (obj.x < 0.5) d = max(d, (q.y - R * 1.02) * 0.85); // soft mochi seat, sphere only
@@ -439,8 +442,12 @@ void main(){
     float aa = 1.6;
     float bodyA = smoothstep(aa, -aa, d) * ent.w;
 
-    // halo (no shadow: the body floats)
-    float halo = smoothstep(R * 1.55, R * 0.4, length(dxy)) * 0.16 * ent.w;
+    // saturated coloured ground glow beneath the body (theme colour)
+    vec2 gp = vec2(dxy.x / (R * 1.25), (dxy.y - R * 1.12) / (R * 0.30));
+    float glow = smoothstep(1.0, 0.0, length(gp)) * 0.42 * ent.w;
+    outCol.rgb = mix(outCol.rgb, base, glow * (1.0 - outCol.a));
+    outCol.a = max(outCol.a, glow);
+    float halo = smoothstep(R * 1.55, R * 0.4, length(dxy)) * 0.12 * ent.w;
     outCol.rgb = mix(outCol.rgb, base, halo * (1.0 - outCol.a));
     outCol.a = max(outCol.a, halo);
 
@@ -490,13 +497,18 @@ void main(){
     col += mix(base, vec3(1.0), 0.55) * smoothstep(R * 0.30, 0.0, abs(d + R * 0.10)) * bottomness * 0.35;
 
     // hard-edged white window specular, top-left + top dash
-    vec2 specP = rotm(0.5) * (q - vec2(-R * 0.36, -R * 0.52));
+    float travel = sin(uTime * 0.65 + seed * 2.0) * R * 0.07;
+    vec2 specP = rotm(0.5) * (q - vec2(-R * 0.36 + travel, -R * 0.52));
     float spec = smoothstep(1.5, -1.5, sdRoundBox(specP, vec2(R * 0.21, R * 0.075), R * 0.07));
     col = mix(col, vec3(1.0), spec * 0.88);
+    // second sharp streak, right rim, counter-travelling
+    vec2 streakP = rotm(-0.35) * (q - vec2(R * 0.62 - travel * 0.6, -R * 0.18));
+    float streak = smoothstep(1.2, -1.2, sdRoundBox(streakP, vec2(R * 0.035, R * 0.30), R * 0.03));
+    col = mix(col, vec3(1.0), streak * 0.55 * smoothstep(0.0, 0.35, thick));
     float dash = smoothstep(1.2, -1.2, sdRoundBox(q - vec2(0.0, -R * 0.88), vec2(R * 0.09, R * 0.023), R * 0.02));
     col = mix(col, vec3(1.0), dash * 0.7);
 
-    vec4 layer = vec4(col, bodyA);
+    vec4 layer = vec4(col, bodyA * mix(0.80, 1.0, thickCurve)); // edge transparency
 
     // ---- feature (drawn in local space, scaled by featureScale) ----
     float fid = uFeat[i].x;

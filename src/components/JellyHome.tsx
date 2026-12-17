@@ -301,6 +301,8 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       root.style.setProperty("--ink", shape.ink);
       root.style.setProperty("--deep", shape.deep);
       root.style.setProperty("--accent", shape.accent);
+      root.style.setProperty("--glow", shape.accent);
+      root.style.setProperty("--glass", shape.bg ? `rgb(${shape.bg[0]},${shape.bg[1]},${shape.bg[2]})` : "#ffffff");
     }
   }, []);
 
@@ -351,7 +353,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
     const id = setInterval(() => {
       if (Date.now() < S.current.manualUntil) return;
       if (window.scrollY < window.innerHeight * 0.55) advanceHero();
-    }, 2500);
+    }, 3800);
     return () => clearInterval(id);
   }, [paused, typed, advanceHero]);
 
@@ -943,9 +945,10 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       [s.x, s.vx] = spring(s.x, s.vx, tx + s.dragDX, posW, posZ, dt);
       [s.y, s.vy] = spring(s.y, s.vy, ty + s.dragDY, posW, posZ, dt);
       [s.r, s.vr] = spring(s.r, s.vr, tr, 9, 0.45, dt);
-      [s.rot, s.vrot] = spring(s.rot, s.vrot, trot, 8, 0.45, dt);
+      const tilt = Math.max(-0.16, Math.min(0.16, -s.vx * 0.00035 + (s.dragging ? s.dragDX * 0.0006 : 0)));
+      [s.rot, s.vrot] = spring(s.rot, s.vrot, trot + tilt, 7, 0.42, dt); // tilt lag
       [s.squash, s.squashV] = spring(s.squash, s.squashV, 0, 14, 0.35, dt);
-      s.morph = Math.min(1, s.morph + dt / 1.0); // morph 0.8-1.2s
+      s.morph = Math.min(1, s.morph + dt / 0.9); // morph ~0.9s
       const morphEnv = s.reduced ? 0 : Math.sin(Math.PI * s.morph);
 
       /* --- per-vertex morph springs --- */
@@ -970,10 +973,10 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       const wipeEl = wipeRef.current;
       if (wipeEl) {
         if (s.wipe) {
-          s.wipe.t = (now - s.wipe.startedAt) / 850; // wall-clock: always completes
-          const e = 1 - Math.pow(1 - clamp01(s.wipe.t), 3);
+          s.wipe.t = (now - s.wipe.startedAt) / 800; // wall-clock: always completes
+          const wt = clamp01(s.wipe.t); const e = 1 - Math.pow(1 - wt, 3) + Math.sin(wt * Math.PI) * 0.04 * wt; // ease-out, slight overshoot
           wipeEl.style.backgroundColor = css(s.wipe.color);
-          wipeEl.style.clipPath = `circle(${e * Math.hypot(w, h)}px at ${s.wipe.x}px ${s.wipe.y}px)`;
+          wipeEl.style.clipPath = `circle(${e * Math.hypot(w, h) * 1.4}px at ${s.wipe.x}px ${s.wipe.y}px)`;
           wipeEl.style.opacity = "1";
           if (s.wipe.t >= 1) {
             s.bg = [...s.wipe.color] as RGB; s.wipe = null;
@@ -1073,7 +1076,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
           const gx = s.merging ? cx : slotX, gy = s.merging ? cy : slotY;
           [pc.x, pc.vx] = spring(pc.x, pc.vx, gx, 8, 0.45, dt);
           [pc.y, pc.vy] = spring(pc.y, pc.vy, gy, 8, 0.45, dt);
-          pc.morph = Math.min(1, pc.morph + dt / 1.0);
+          pc.morph = Math.min(1, pc.morph + dt / 0.9);
           let pEnergy = 0;
           for (let v = 0; v < N; v++) {
             const target = pc.shape.profile((v / N) * TAU);
@@ -1368,7 +1371,10 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
             className="jelly-pill jelly-nav-btn p-2">
             {sound ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
           </button>
-          <Link href="#pricing" className="jelly-pill jelly-nav-link jelly-display hidden px-4 py-2 text-sm sm:block">Pricing</Link>
+          <span className="jelly-nav-links hidden sm:flex">
+            <Link href="#demos" className="jelly-nav-link jelly-display px-4 py-2 text-sm">Demos</Link>
+            <Link href="#pricing" className="jelly-nav-link jelly-display px-4 py-2 text-sm">Pricing</Link>
+          </span>
           <Link href="/signup" className={`${pill} px-4 py-2.5 text-xs text-white sm:px-5 sm:text-sm`} style={{ background: "var(--deep)" }}>Create Free Card</Link>
         </div>
       </nav>
@@ -1478,6 +1484,11 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
             {sectionHead("One card. Every power.", "Everything your card can do", "Call, WhatsApp, gallery, reviews, Maps and enquiries — in a single link.")}
           </div>
           <div className="h-[52svh] w-full" aria-hidden="true" />
+          <div className="relative z-30 mb-6 flex items-center justify-center gap-2" aria-hidden="true">
+            {["Call", "WhatsApp", "Gallery", "Reviews", "Maps", "Enquiry"].map((label, i) => (
+              <span key={label} title={label} className="jelly-step-dot" style={{ animationDelay: `${i * 0.45}s` }} />
+            ))}
+          </div>
           <p className="jelly-card relative z-30 mx-auto max-w-xl rounded-[2.5rem] px-8 py-6 text-center text-lg font-semibold">
             Call, WhatsApp, gallery, Google Reviews, Maps and an enquiry form —
             everything inside a single link. Your customers never download an app.
