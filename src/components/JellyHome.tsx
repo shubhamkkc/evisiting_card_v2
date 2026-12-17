@@ -72,7 +72,7 @@ type Feature = "hardhat" | "lens" | "blades" | "tooth" | "ring" | "note" | "leaf
 type Shape = {
   id: string; label: string; word: string;
   body: RGB; bg: RGB; ink: string; deep: string; accent: string;
-  profile: (t: number) => number; feature: Feature; eyeY: number; glyph?: string; desc?: string;
+  profile: (t: number) => number; feature: Feature; eyeY: number; glyph?: string; desc?: string; faceScale?: number;
 };
 
 const SHRINK = 0.46; // check/question/coin/letter: small blob + huge glyph
@@ -84,61 +84,61 @@ const ROLES: Shape[] = [
     profile: (t) => 1 + 0.02 * Math.sin(3 * t), feature: "none", eyeY: -0.14,
     desc: "One link for your whole business — ready to share anywhere." },
   { id: "builder", label: "website builder", word: "BUILD", body: rgb("#FF9E2C"), bg: rgb("#FFCA8B"), ink: "#3D2200", deep: "#2A1503", accent: "#FF7A00",
-    profile: (t) => 1 + bump(t, -Math.PI / 2, 0.9, 0.1) - bump(t, Math.PI / 2, 0.7, 0.16), feature: "hardhat", eyeY: -0.05,
+    profile: (t) => Math.min(1.02, 0.42 / Math.max(0.30, Math.abs(Math.sin(t))) * (Math.sin(t) > 0 ? 0.55 : 1) + bump(t, -Math.PI / 2, 0.5, 0.10)), feature: "hardhat", eyeY: -0.46,
     desc: "Your card, built for you in 24 hours. Send your logo — the colours come from it." },
   { id: "camera", label: "photographer", word: "PHOTO", body: rgb("#7C5CFF"), bg: rgb("#B7A5FF"), ink: "#241254", deep: "#170B38", accent: "#7C5CFF",
-    profile: (t) => 1 + bump(t, 0.78, 0.34, 0.62) + 0.06 * Math.cos(2 * t), feature: "lens", eyeY: -0.22,
+    profile: (t) => superellipse(1.10, 0.84, 4)(t) + bump(t, -Math.PI / 2 - 0.4, 0.32, 0.22), feature: "lens", eyeY: -0.50,
     desc: "Packages, gallery and WhatsApp booking — one link in your bio." },
   { id: "salon", label: "salon", word: "SALON", body: rgb("#FF4D8D"), bg: rgb("#FF9DC0"), ink: "#4A0E28", deep: "#33081B", accent: "#FF4D8D",
-    profile: (t) => 1 + 0.16 * Math.sin(2 * t + 0.6) ** 3 + bump(t, -0.7, 0.4, 0.2), feature: "blades", eyeY: -0.18,
+    profile: (t) => 0.42 + bump(t, -Math.PI / 2 - 0.55, 0.30, 0.72) + bump(t, -Math.PI / 2 + 0.55, 0.30, 0.72) + bump(t, Math.PI / 2 - 0.65, 0.34, 0.55) + bump(t, Math.PI / 2 + 0.65, 0.34, 0.55), feature: "blades", eyeY: -0.20, faceScale: 0.8,
     desc: "Services, prices and offers, with booking straight from your card." },
   { id: "dental", label: "dentist", word: "SMILE", body: rgb("#22B8CF"), bg: rgb("#85D8E5"), ink: "#083B44", deep: "#05262C", accent: "#0E93A8",
-    profile: (t) => 1 + 0.14 * Math.cos(t) - 0.2 * Math.max(0, Math.sin(t)) ** 2 + bump(t, -Math.PI / 2, 0.8, 0.08), feature: "tooth", eyeY: -0.2,
+    profile: (t) => 0.92 + bump(t, Math.PI / 2 - 0.55, 0.36, 0.34) + bump(t, Math.PI / 2 + 0.55, 0.36, 0.34) - bump(t, Math.PI / 2, 0.30, 0.30), feature: "tooth", eyeY: -0.46,
     desc: "Clinic hours, treatments and Google Reviews, one tap away." },
   { id: "banquet", label: "banquet hall", word: "WEDDING", body: rgb("#F5B301"), bg: rgb("#FAD573"), ink: "#4A3400", deep: "#332400", accent: "#D99A00",
-    profile: (t) => 0.94 + 0.09 * Math.sin(6 * t) + bump(t, -Math.PI / 2, 0.35, 0.22), feature: "ring", eyeY: -0.16,
+    profile: (t) => superellipse(0.88, 1.0, 3.4)(t) + bump(t, -Math.PI / 2, 0.4, 0.08), feature: "ring", eyeY: -0.80, faceScale: 0.85,
     desc: "Hall photos, capacity and an enquiry form, ready for wedding season." },
   { id: "dj", label: "DJ", word: "MUSIC", body: rgb("#2FBF71"), bg: rgb("#8DDCB1"), ink: "#0B3D22", deep: "#062716", accent: "#1E9E57",
-    profile: (t) => 1 + bump(t, 0, 0.55, 0.34) - bump(t, Math.PI, 0.6, 0.14) + 0.05 * Math.sin(4 * t), feature: "note", eyeY: -0.18,
+    profile: () => 1.0, feature: "note", eyeY: -0.38,
     desc: "Performance videos, packages and a call button that books gigs." },
   { id: "mehndi", label: "mehndi artist", word: "MEHNDI", body: rgb("#E4572E"), bg: rgb("#F0A38C"), ink: "#471806", deep: "#301004", accent: "#E4572E",
-    profile: (t) => 1 + bump(t, Math.PI / 2, 0.3, 0.58) + 0.08 * Math.sin(t), feature: "leaf", eyeY: -0.24,
+    profile: (t) => 0.82 + bump(t, Math.PI / 2, 0.34, 0.55) + bump(t, -Math.PI / 2, 0.8, 0.16), feature: "leaf", eyeY: -0.53,
     desc: "A design gallery with home-service booking on WhatsApp." },
   { id: "card", label: "digital card", word: "CARD", body: rgb("#FF7A00"), bg: rgb("#FFB673"), ink: "#3B1D08", deep: "#2A1503", accent: "#FF7A00",
-    profile: superellipse(0.78, 1.06, 4), feature: "phone", eyeY: -0.34,
+    profile: superellipse(0.76, 1.04, 4), feature: "phone", eyeY: -0.66,
     desc: "Your entire business in one link. ₹499 a year." },
   { id: "gym", label: "gym & fitness", word: "GYM", body: rgb("#FF5A3C"), bg: rgb("#FFAB9C"), ink: "#4A1408", deep: "#330D04", accent: "#E63E21",
-    profile: (t) => 1 + bump(t, 0, 0.42, 0.30) + bump(t, Math.PI, 0.42, 0.30) - bump(t, -Math.PI / 2, 0.6, 0.08), feature: "dumbbell", eyeY: -0.20,
+    profile: (t) => 0.52 + bump(t, 0, 0.46, 0.78) + bump(t, Math.PI, 0.46, 0.78) + bump(t, -Math.PI / 2, 0.5, 0.10) + bump(t, Math.PI / 2, 0.5, 0.10), feature: "dumbbell", eyeY: -0.26, faceScale: 0.9,
     desc: "Membership plans, trainer profiles and a free-trial booking button." },
   { id: "tuition", label: "tuition & coaching", word: "LEARN", body: rgb("#3E7BFA"), bg: rgb("#9DBFFF"), ink: "#0E2650", deep: "#081A38", accent: "#2B5FD9",
-    profile: superellipse(0.92, 0.98, 3.2), feature: "book", eyeY: -0.20,
+    profile: (t) => superellipse(1.08, 0.82, 3.4)(t) - bump(t, -Math.PI / 2, 0.22, 0.16), feature: "book", eyeY: -0.43,
     desc: "Batches, subjects, results and fees — parents enquire on WhatsApp." },
   { id: "restaurant", label: "restaurant & cafe", word: "TASTY", body: rgb("#E63E62"), bg: rgb("#F5A3B8"), ink: "#4A0E20", deep: "#330816", accent: "#D11F4B",
-    profile: (t) => 1 + bump(t, -Math.PI / 2, 0.75, 0.14) - bump(t, Math.PI / 2, 0.55, 0.20), feature: "cloche", eyeY: -0.18,
+    profile: (t) => Math.sin(t) > 0.25 ? 1.12 : 0.98 + bump(t, -Math.PI / 2, 0.35, 0.20), feature: "cloche", eyeY: -0.33,
     desc: "Menu, table booking and directions — hungry customers, one tap away." },
   { id: "boutique", label: "boutique & fashion", word: "STYLE", body: rgb("#B04DFF"), bg: rgb("#D3A6FF"), ink: "#34104F", deep: "#220A36", accent: "#9333E8",
-    profile: (t) => 1 + 0.13 * Math.sin(2 * t - 0.5) ** 3 + bump(t, -Math.PI / 2, 0.3, 0.18), feature: "hanger", eyeY: -0.18,
+    profile: (t) => 0.78 + 0.42 * Math.max(0, Math.sin(t)) - 0.18 * Math.max(0, -Math.sin(t)) + bump(t, Math.PI / 2 - 0.7, 0.4, 0.18) + bump(t, Math.PI / 2 + 0.7, 0.4, 0.18), feature: "hanger", eyeY: -0.70, faceScale: 0.8,
     desc: "New-collection photos, sizes and prices, with orders on WhatsApp." },
   { id: "jewellery", label: "jewellery", word: "SHINE", body: rgb("#F2A007"), bg: rgb("#FAD573"), ink: "#4A3400", deep: "#332400", accent: "#C98200",
-    profile: (t) => 0.95 + 0.10 * Math.sin(8 * t) + bump(t, -Math.PI / 2, 0.3, 0.16), feature: "gem", eyeY: -0.18,
+    profile: (t) => 0.72 + bump(t, 0, 0.5, 0.42) + bump(t, Math.PI, 0.5, 0.42) + bump(t, Math.PI / 2, 0.36, 0.48) + bump(t, -Math.PI / 2, 0.7, 0.10), feature: "gem", eyeY: -0.40,
     desc: "Designs, daily gold rate enquiries and store directions in one link." },
   { id: "realestate", label: "real estate", word: "HOME", body: rgb("#0EA5A4"), bg: rgb("#7ED3D2"), ink: "#063B3B", deep: "#042828", accent: "#0B8584",
-    profile: superellipse(1.0, 0.92, 3.6), feature: "house", eyeY: -0.22,
+    profile: (t) => superellipse(0.95, 0.92, 3.2)(t) + bump(t, -Math.PI / 2, 0.42, 0.34), feature: "house", eyeY: -0.06,
     desc: "Property photos, prices and site-visit booking from one link." },
   { id: "doctor", label: "doctor & clinic", word: "CARE", body: rgb("#2FBF9B"), bg: rgb("#93E0CB"), ink: "#0B3D30", deep: "#062A21", accent: "#1E9E7C",
-    profile: (t) => 1 + 0.10 * Math.cos(t) - 0.12 * Math.max(0, Math.sin(t)) ** 2 + bump(t, -Math.PI / 2, 0.8, 0.06), feature: "cross", eyeY: -0.20,
+    profile: (t) => 0.58 + bump(t, 0, 0.42, 0.52) + bump(t, Math.PI, 0.42, 0.52) + bump(t, -Math.PI / 2, 0.42, 0.52) + bump(t, Math.PI / 2, 0.42, 0.52), feature: "cross", eyeY: -0.28,
     desc: "Clinic timings, specialities and appointment booking on WhatsApp." },
   { id: "electrician", label: "electrician", word: "POWER", body: rgb("#FFB800"), bg: rgb("#FFD873"), ink: "#4A3400", deep: "#332400", accent: "#E09E00",
-    profile: (t) => 1 + bump(t, -Math.PI / 2, 0.55, 0.20) - bump(t, Math.PI / 2, 0.4, 0.24), feature: "bulb", eyeY: -0.18,
+    profile: (t) => 0.90 + bump(t, -Math.PI / 2, 0.8, 0.14) + bump(t, Math.PI / 2, 0.30, 0.30) - bump(t, Math.PI / 2 - 0.75, 0.35, 0.22) - bump(t, Math.PI / 2 + 0.75, 0.35, 0.22), feature: "bulb", eyeY: -0.46,
     desc: "Services, service area and a call button for urgent repairs." },
   { id: "makeup", label: "makeup artist", word: "BEAUTY", body: rgb("#FF6FA5"), bg: rgb("#FFB3CD"), ink: "#4F1230", deep: "#360C21", accent: "#F04C8C",
-    profile: (t) => 1 + 0.15 * Math.sin(2 * t + 0.9) ** 3 + bump(t, -0.8, 0.35, 0.18), feature: "lipstick", eyeY: -0.18,
+    profile: (t) => superellipse(0.50, 1.08, 3.6)(t) + bump(t, -Math.PI / 2 + 0.35, 0.35, 0.14), feature: "lipstick", eyeY: 0.20, faceScale: 0.85,
     desc: "Bridal packages, before-after gallery and date booking in one link." },
   { id: "travel", label: "travel & tours", word: "TRAVEL", body: rgb("#1E9BE0"), bg: rgb("#8FD2F5"), ink: "#08344A", deep: "#052433", accent: "#1483C4",
-    profile: (t) => 1 + bump(t, -0.5, 0.4, 0.34) + bump(t, Math.PI - 0.4, 0.45, 0.18) - bump(t, Math.PI / 2, 0.6, 0.10), feature: "plane", eyeY: -0.20,
+    profile: (t) => 0.88 + bump(t, Math.PI / 2, 0.32, 0.52) + bump(t, -Math.PI / 2, 0.85, 0.14), feature: "plane", eyeY: -0.56,
     desc: "Tour packages, photos and itinerary enquiries straight to WhatsApp." },
   { id: "yoga", label: "yoga & wellness", word: "YOGA", body: rgb("#7FBF3F"), bg: rgb("#BCDD93"), ink: "#29400E", deep: "#1C2E09", accent: "#5FA32A",
-    profile: (t) => 1 + 0.08 * Math.sin(3 * t) - bump(t, Math.PI / 2, 0.7, 0.14), feature: "lotus", eyeY: -0.18,
+    profile: (t) => 0.72 + bump(t, -Math.PI / 2, 0.42, 0.55) + bump(t, -Math.PI / 2 - 0.85, 0.42, 0.48) + bump(t, -Math.PI / 2 + 0.85, 0.42, 0.48) + bump(t, Math.PI / 2, 0.8, 0.22), feature: "lotus", eyeY: -0.43,
     desc: "Class timings, batches and a trial-class booking button." },
 ];
 
@@ -202,12 +202,12 @@ const FAQS = [
 ];
 
 type Piece = {
-  id: number; shape: Shape; radii: Float32Array; vel: Float32Array;
+  id: number; shape: Shape; prevShape: Shape; radii: Float32Array; vel: Float32Array;
   x: number; y: number; vx: number; vy: number; happy: number; born: number; morph: number;
 };
 type Particle = { x: number; y: number; vx: number; vy: number; life: number; r: number; color: RGB };
 type Stop = {
-  id: string; anchorOff: number; stage?: boolean; x: number; y: number; rVw: number; rot: number;
+  id: string; anchorOff: number; stage?: boolean; x: number; y: number; xDesk?: number; rVw: number; rot: number;
   shape: () => Shape; word: () => string; wordY: number; wordSize: number; wordOp: number;
   side: number; split: number;
 };
@@ -234,7 +234,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
 
   const S = useRef({
     t: 0, reduced: false,
-    shape: ROLES[0] as Shape, shapeKey: "sphere",
+    shape: ROLES[0] as Shape, prevShape: ROLES[0] as Shape, shapeKey: "sphere",
     radii: new Float32Array(N).fill(1), vel: new Float32Array(N),
     featureT: 0, featureV: 0,
     x: 0, y: 0, vx: 0, vy: 0, r: 120, vr: 0, rot: 0, vrot: 0,
@@ -278,6 +278,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
     const s = S.current;
     const k = key ?? shape.id;
     if (s.shapeKey === k) { s.shape = shape; return; }
+    s.prevShape = s.shape;
     s.shape = shape; s.shapeKey = k;
     s.featureT = 0; s.featureV = 0;
     s.morph = 0; s.morphDir = -s.morphDir; // stretched, rotated intermediate
@@ -344,11 +345,18 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
     let gl: JellyGL | null = null;
     try { if (glCanvasRef.current) gl = new JellyGL(glCanvasRef.current); } catch { gl = null; }
     const glEntities: GLEntity[] = [];
+    /* Detail overlays only — the object silhouette itself is the shape. */
     const FEATURE_ID: Record<Feature, number> = {
-      none: 0, hardhat: 1, lens: 2, blades: 3, tooth: 4, ring: 5, note: 6,
+      none: 0, hardhat: 25, lens: 2, blades: 25, tooth: 25, ring: 25, note: 6,
       leaf: 7, phone: 8, check: 9, clock: 10, coin: 11, question: 12, letter: 13,
-      dumbbell: 14, book: 15, cloche: 16, hanger: 17, gem: 18, house: 19, cross: 20,
-      bulb: 21, lipstick: 22, plane: 23, lotus: 24,
+      dumbbell: 25, book: 25, cloche: 25, hanger: 25, gem: 25, house: 25, cross: 25,
+      bulb: 25, lipstick: 25, plane: 23, lotus: 25,
+    };
+    const OBJECT_ID: Record<string, number> = {
+      sphere: 0, builder: 1, camera: 2, salon: 3, dental: 4, banquet: 5, dj: 6,
+      mehndi: 7, card: 8, gym: 9, tuition: 10, restaurant: 11, boutique: 12,
+      jewellery: 13, realestate: 14, doctor: 15, electrician: 16, makeup: 17,
+      travel: 18, yoga: 19, check: 20, clock: 20, coin: 20, question: 20, letter: 20,
     };
     const s = S.current;
     s.reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -367,7 +375,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       { id: "jelly-stage-carousel", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.27, rot: 0, shape: () => ROLES[s.role], word: () => ROLES[s.role].word, wordY: 0.55, wordSize: 0.23, wordOp: 0.85, side: 1, split: 0 },
       { id: "jelly-stage-day-intro", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.24, rot: -0.06, shape: () => ROLES[0], word: () => "ONE DAY", wordY: 0.55, wordSize: 0.20, wordOp: 1, side: 0, split: 0 },
       ...DAY.map((d, i): Stop => ({
-        id: `jelly-day-${i}`, anchorOff: 0.55, x: 0.5, y: 0.90, rVw: 0.34, rot: i % 2 ? 0.1 : -0.1,
+        id: `jelly-day-${i}`, anchorOff: 0.55, x: 0.5, xDesk: i % 2 ? 0.26 : 0.74, y: 0.90, rVw: 0.34, rot: i % 2 ? 0.1 : -0.1,
         shape: () => roleById(d.role), word: () => d.word, wordY: 0.86, wordSize: 0.20, wordOp: 1, side: 0, split: 0,
       })),
       { id: "jelly-split", anchorOff: 0.32, x: 0.5, y: 0.55, rVw: 0.21, rot: 0, shape: () => ROLES[0], word: () => "POWERS", wordY: 0.55, wordSize: 0.23, wordOp: 1, side: 0, split: 0 },
@@ -377,16 +385,16 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       { id: "jelly-stage-steps", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.21, rot: -0.06, shape: () => ROLES[1], word: () => "STEPS", wordY: 0.55, wordSize: 0.20, wordOp: 1, side: 0, split: 0 },
       { id: "jelly-stage-features", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.21, rot: 0.06, shape: () => ROLES[6], word: () => "SMART", wordY: 0.55, wordSize: 0.20, wordOp: 1, side: 0, split: 0 },
       { id: "jelly-stage-why", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.21, rot: -0.06, shape: () => ROLES[3], word: () => "WHY?", wordY: 0.55, wordSize: 0.20, wordOp: 0.8, side: 0, split: 0 },
-      { id: "jelly-stage-approval", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.28, rot: 0,
+      { id: "jelly-stage-approval", anchorOff: 0, stage: true, x: 0.5, xDesk: 0.74, y: 0.55, rVw: 0.28, rot: 0,
         shape: () => (s.approvalShape ? SPECIAL[s.approvalShape] : ROLES[0]),
         word: () => (s.approvalShape ? SPECIAL[s.approvalShape].word : "BOSS"), wordY: 0.55, wordSize: 0.26, wordOp: 1, side: 0, split: 0 },
       { id: "jelly-approval", anchorOff: 1.02, x: 0.87, y: 0.18, rVw: 0.12, rot: 0.08,
         shape: () => (s.approvalShape ? SPECIAL[s.approvalShape] : ROLES[0]),
         word: () => (s.approvalShape ? SPECIAL[s.approvalShape].word : "BOSS"), wordY: 0.18, wordSize: 0.15, wordOp: 0.22, side: 0, split: 0 },
-      { id: "jelly-stage-pricing", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.30, rot: 0, shape: () => SPECIAL.coin, word: () => "₹499", wordY: 0.55, wordSize: 0.26, wordOp: 0.85, side: 0, split: 0 },
+      { id: "jelly-stage-pricing", anchorOff: 0, stage: true, x: 0.5, xDesk: 0.76, y: 0.55, rVw: 0.30, rot: 0, shape: () => SPECIAL.coin, word: () => "₹499", wordY: 0.55, wordSize: 0.26, wordOp: 0.85, side: 0, split: 0 },
       { id: "jelly-pricing", anchorOff: 1.25, x: 0.87, y: 0.18, rVw: 0.12, rot: -0.08, shape: () => SPECIAL.coin, word: () => "₹499", wordY: 0.18, wordSize: 0.15, wordOp: 0.22, side: 0, split: 0 },
       { id: "jelly-pricing", anchorOff: 2.35, x: 0.13, y: 0.18, rVw: 0.12, rot: 0.08, shape: () => SPECIAL.coin, word: () => "₹499", wordY: 0.18, wordSize: 0.15, wordOp: 0.22, side: 0, split: 0 },
-      { id: "jelly-stage-faq", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.30, rot: -0.05, shape: () => SPECIAL.question, word: () => "Hmm", wordY: 0.55, wordSize: 0.27, wordOp: 1, side: 0, split: 0 },
+      { id: "jelly-stage-faq", anchorOff: 0, stage: true, x: 0.5, xDesk: 0.24, y: 0.55, rVw: 0.30, rot: -0.05, shape: () => SPECIAL.question, word: () => "Hmm", wordY: 0.55, wordSize: 0.27, wordOp: 1, side: 0, split: 0 },
       { id: "jelly-faq", anchorOff: 1.15, x: 0.87, y: 0.18, rVw: 0.13, rot: 0.1, shape: () => SPECIAL.question, word: () => "Hmm", wordY: 0.18, wordSize: 0.16, wordOp: 0.3, side: 0, split: 0 },
       { id: "jelly-faq", anchorOff: 2.3, x: 0.13, y: 0.18, rVw: 0.13, rot: -0.1, shape: () => SPECIAL.question, word: () => "Hmm", wordY: 0.18, wordSize: 0.16, wordOp: 0.3, side: 0, split: 0 },
       { id: "jelly-stage-footer", anchorOff: 0, stage: true, x: 0.5, y: 0.55, rVw: 0.30, rot: 0, shape: () => ROLES[0], word: () => "GROWX", wordY: 0.55, wordSize: 0.27, wordOp: 1, side: 0, split: 0 },
@@ -423,7 +431,8 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
     };
 
     const drawFeature = (cx: number, cy: number, R: number, shape: Shape, scale: number) => {
-      if (shape.feature === "none" || scale <= 0.01) return;
+      if (scale <= 0.01) return;
+      if (!["lens", "note", "leaf", "phone", "check", "clock", "coin", "question", "letter", "plane"].includes(shape.feature)) return;
       ctx.save();
       ctx.translate(cx, cy); ctx.scale(scale, scale); ctx.translate(-cx, -cy);
       ctx.globalAlpha = Math.min(1, Math.max(0.75, scale));
@@ -732,11 +741,12 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
 
       /* Cute face — big glossy eyes low-centre, blush, tiny mouth. */
       const glyphy = ["check", "clock", "coin", "question", "letter"].includes(shape.feature);
+      const fsc = shape.faceScale ?? 1;
       const eyeY = (shape.eyeY + (glyphy ? 0 : 0.08)) * R;
       if (!glyphy) {
         const blushA = 0.30 + (opts.happy ?? 0) * 0.35;
         [-1, 1].forEach((side) => {
-          const bx = side * R * 0.47, by = eyeY + R * 0.30;
+          const bx = side * R * 0.47 * fsc, by = eyeY + R * 0.30 * fsc;
           const bg = ctx.createRadialGradient(bx, by, 0, bx, by, R * 0.17);
           bg.addColorStop(0, `rgba(255,110,140,${blushA})`);
           bg.addColorStop(1, "rgba(255,110,140,0)");
@@ -750,13 +760,13 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       ctx.strokeStyle = "#241207"; ctx.fillStyle = "#241207";
       ctx.lineWidth = Math.max(3, R * 0.045); ctx.lineCap = "round";
       [-1, 1].forEach((side) => {
-        const ex = side * R * 0.26 + lookX, ey = eyeY + lookY;
+        const ex = side * R * 0.26 * fsc + lookX, ey = eyeY + lookY;
         if ((opts.happy ?? 0) > 0.4) {
           ctx.beginPath(); ctx.arc(ex, ey + R * 0.07, R * 0.15, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
         } else if (open < 0.32) { // squint slit
           ctx.beginPath(); ctx.moveTo(ex - R * 0.11, ey); ctx.lineTo(ex + R * 0.11, ey); ctx.stroke();
         } else {
-          ctx.beginPath(); ctx.ellipse(ex, ey, R * 0.105, R * 0.17 * open, 0, 0, TAU); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(ex, ey, R * 0.105 * fsc, R * 0.17 * fsc * open, 0, 0, TAU); ctx.fill();
           ctx.fillStyle = "rgba(255,255,255,0.95)";
           ctx.fillRect(ex - R * 0.045, ey - R * 0.11 * open, R * 0.065, R * 0.065); // window highlight
           ctx.beginPath(); ctx.arc(ex + R * 0.04, ey + R * 0.06 * open, R * 0.022, 0, TAU); ctx.fill(); // sparkle
@@ -764,7 +774,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         }
       });
       if (!glyphy) {
-        const mx = lookX * 0.5, my = eyeY + R * 0.34;
+        const mx = lookX * 0.5, my = eyeY + R * 0.34 * fsc;
         if ((opts.happy ?? 0) > 0.65) { // open happy smile with tongue
           ctx.beginPath(); ctx.arc(mx, my, R * 0.11, 0, Math.PI); ctx.closePath();
           ctx.fillStyle = "#5B2410"; ctx.fill();
@@ -799,6 +809,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
 
     type BlobOpts = { squash?: number; stretchA?: number; stretch?: number; happy?: number; blink?: number;
       featureScale?: number; eyeSqueeze?: number; alpha?: number; rot?: number; morphEnv?: number;
+      prevShape?: Shape; objectMix?: number;
       word?: { text: string; dx: number; dy: number; size: number; rot: number } };
     const drawBlob = (cx: number, cy: number, R: number, shape: Shape, radii: Float32Array, opts: BlobOpts = {}) => {
       if (!gl) { drawBlob2d(cx, cy, R, shape, radii, opts); return; }
@@ -816,6 +827,10 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         eyeY: shape.eyeY, happy: opts.happy ?? 0, blink: opts.blink ?? 0,
         eyeSqueeze: opts.eyeSqueeze ?? 0,
         glyph: shape.glyph ?? (shape.feature === "note" ? "\u266a" : ""),
+        object: OBJECT_ID[shape.id] ?? 0,
+        prevObject: OBJECT_ID[(opts.prevShape ?? shape).id] ?? 0,
+        objectMix: opts.objectMix ?? 1,
+        faceScale: shape.faceScale ?? 1,
         droplets: opts.word ? 1 : 0,
         seed: (cx * 0.01 + cy * 0.013) % 10,
         radii,
@@ -854,7 +869,8 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       if (s.shapeKey !== (s.letterShape && near.id === "jelly-hero" ? "letter" : targetShape.id)) {
         setShape(targetShape, s.letterShape && near.id === "jelly-hero" ? "letter" : undefined);
       }
-      const tx = L(A.x, B.x) * w, ty = L(A.y, B.y) * h;
+      const desk = w >= 1024;
+      const tx = L(desk ? (A.xDesk ?? A.x) : A.x, desk ? (B.xDesk ?? B.x) : B.x) * w, ty = L(A.y, B.y) * h;
       const tr = Math.min(L(A.rVw, B.rVw) * w, 330, h * 0.46) * (1 - 0.045 * s.pieces.length);
       const trot = L(A.rot, B.rot);
       const sideOp = L(A.side, B.side), splitT = L(A.split, B.split);
@@ -884,14 +900,14 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       /* --- colour theming: body fast, background lags (liquid lag) --- */
       const bodyK = 1 - Math.exp(-dt / 0.16), bgK = 1 - Math.exp(-dt / 0.45);
       s.body = mixLch(s.body, s.shape.body, bodyK);
-      s.bg = mixLch(s.bg, s.shape.bg, bgK);
+      if (!s.wipe) s.bg = mixLch(s.bg, s.shape.bg, bgK); // hold old bg: disc edge stays visible
       root.style.backgroundColor = css(s.bg);
       document.body.style.backgroundColor = css(s.bg);
       /* Disc wipe: new theme expands from behind the character. */
       const wipeEl = wipeRef.current;
       if (wipeEl) {
         if (s.wipe) {
-          s.wipe.t += dt / 0.7;
+          s.wipe.t += dt / 0.85;
           const e = 1 - Math.pow(1 - clamp01(s.wipe.t), 3);
           wipeEl.style.backgroundColor = css(s.wipe.color);
           wipeEl.style.clipPath = `circle(${e * 150}vw at ${s.wipe.x}px ${s.wipe.y}px)`;
@@ -939,15 +955,22 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       ctx.clearRect(0, 0, w, h);
       glEntities.length = 0;
 
-      /* carousel side blobs, half-cropped */
+      /* carousel neighbours in their own object shapes:
+         phone 1 each side half-cropped, desktop 2 each side */
       if (sideOp > 0.02) {
-        [-1, 1].forEach((side) => {
-          const idx = ((s.role + side) % ROLES.length + ROLES.length) % ROLES.length;
+        const deskCar = w >= 1024;
+        const offsets = deskCar ? [-2, -1, 1, 2] : [-1, 1];
+        offsets.forEach((off) => {
+          const idx = ((s.role + off) % ROLES.length + ROLES.length) % ROLES.length;
           const sh = ROLES[idx];
           const radii = new Float32Array(N);
           for (let v = 0; v < N; v++) radii[v] = sh.profile((v / N) * TAU);
-          drawBlob(side < 0 ? w * 0.01 : w * 0.99, cy, s.r * 0.62, sh, radii,
-            { alpha: sideOp, happy: 0.2, blink: s.blink, featureScale: 1, rot: side * -0.08 });
+          const ax = deskCar
+            ? (off === -2 ? 0.03 : off === -1 ? 0.20 : off === 1 ? 0.80 : 0.97)
+            : (off < 0 ? 0.01 : 0.99);
+          const ar = deskCar ? (Math.abs(off) === 1 ? 0.66 : 0.48) : 0.62;
+          drawBlob(w * ax, cy + (Math.abs(off) === 2 ? s.r * 0.18 : 0), s.r * ar, sh, radii,
+            { alpha: sideOp * (Math.abs(off) === 2 ? 0.85 : 1), happy: 0.2, blink: blinkFor(off * 1.3), featureScale: 1, rot: off * -0.06 });
         });
       }
 
@@ -993,7 +1016,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
           }
           pc.happy = Math.max(0, pc.happy - dt * 0.65);
           drawBlob(pc.x, pc.y, Math.min(w * 0.30, 330) * 0.42, pc.shape, pc.radii,
-            { happy: pc.happy, blink: blinkFor(pc.born * 1.7), featureScale: 1, morphEnv: Math.sin(Math.PI * pc.morph), eyeSqueeze: Math.min(1, pEnergy / N * 3), rot: Math.sin(s.t * 1.3 + pc.born) * 0.03 });
+            { happy: pc.happy, blink: blinkFor(pc.born * 1.7), featureScale: 1, morphEnv: Math.sin(Math.PI * pc.morph), prevShape: pc.prevShape, objectMix: smooth(pc.morph), eyeSqueeze: Math.min(1, pEnergy / N * 3), rot: Math.sin(s.t * 1.3 + pc.born) * 0.03 });
         });
         if (s.merging && s.pieces.every((pc) => Math.hypot(pc.x - cx, pc.y - cy) < s.r * 0.55)) {
           s.pieces = []; s.merging = false; s.happy = 1; s.squashV += 2.2;
@@ -1020,6 +1043,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       const stretch = s.dragging ? Math.min(0.34, dragDist / Math.max(1, s.r) * 0.22) : 0;
       drawBlob(cx, cy, s.r, { ...s.shape, body: s.body }, s.radii, {
         squash: s.squash * 0.55 - pinch, happy: s.happy, blink: s.blink, morphEnv,
+        prevShape: s.prevShape, objectMix: smooth(s.morph),
         featureScale, eyeSqueeze: Math.min(1, energy * 3.2),
         rot: s.rot + (s.reduced ? 0 : Math.sin(s.t * 0.9) * 0.026), // +-1.5deg wobble
         stretch, stretchA: Math.atan2(s.dragDY, s.dragDX),
@@ -1095,7 +1119,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
       const radii = new Float32Array(N);
       for (let v = 0; v < N; v++) radii[v] = shape.profile((v / N) * TAU);
       const pc: Piece = {
-        id: Date.now() + s.pieces.length, shape, radii, vel: new Float32Array(N),
+        id: Date.now() + s.pieces.length, shape, prevShape: shape, radii, vel: new Float32Array(N),
         x: s.x + s.dragDX, y: s.y + s.dragDY, vx: dx * 0.06, vy: dy * 0.06, happy: 1, born: s.t, morph: 1,
       };
       s.pieces.push(pc);
@@ -1130,6 +1154,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
     if (hit) {
       const idx = ROLES.findIndex((r) => r.id === KEYWORDS[hit]);
       if (selected >= 0 && s.pieces[selected]) {
+        s.pieces[selected].prevShape = s.pieces[selected].shape;
         s.pieces[selected].shape = ROLES[idx]; s.pieces[selected].morph = 0;
         s.pieces[selected].happy = 1;
         setPieceInfo(s.pieces.map((p) => ({ id: p.id, label: p.shape.label })));
@@ -1153,6 +1178,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         profile: () => SHRINK, feature: "letter", eyeY: -0.62, glyph: word[0].toUpperCase(),
       };
       if (selected >= 0 && s.pieces[selected]) {
+        s.pieces[selected].prevShape = s.pieces[selected].shape;
         s.pieces[selected].shape = letter; s.pieces[selected].morph = 0; s.pieces[selected].happy = 1;
         setPieceInfo(s.pieces.map((p) => ({ id: p.id, label: p.shape.label })));
       } else {
@@ -1335,7 +1361,16 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         <section id="jelly-carousel" className="relative flex flex-col items-center justify-center overflow-hidden pt-20 pb-10"
           onTouchStart={onCarouselTouchStart} onTouchEnd={onCarouselTouchEnd}>
           {sectionHead("Made for every profession", "Designed around your work", "Services, gallery, prices and booking — arranged for the way your customers buy.")}
-          <div id="jelly-stage-carousel" className="relative h-[36svh] w-full" aria-hidden="true" />
+          <div id="jelly-stage-carousel" className="relative h-[36svh] w-full">
+            <button onClick={() => moveCarousel(-2)} aria-label="Profession two steps back"
+              className="absolute inset-y-0 left-0 z-40 hidden w-[10%] cursor-pointer lg:block" />
+            <button onClick={() => moveCarousel(-1)} aria-label="Previous profession"
+              className="absolute inset-y-0 left-0 z-40 w-[16%] cursor-pointer lg:left-[10%] lg:w-[18%]" />
+            <button onClick={() => moveCarousel(1)} aria-label="Next profession"
+              className="absolute inset-y-0 right-0 z-40 w-[16%] cursor-pointer lg:right-[10%] lg:w-[18%]" />
+            <button onClick={() => moveCarousel(2)} aria-label="Profession two steps forward"
+              className="absolute inset-y-0 right-0 z-40 hidden w-[10%] cursor-pointer lg:block" />
+          </div>
           <div className="relative z-40 flex items-center gap-4 px-4 text-center">
             <button onClick={() => moveCarousel(-1)} aria-label="Previous profession" className="jelly-pill bg-white/85 p-3 shadow"><ChevronLeft /></button>
             <div className="max-w-md">
@@ -1352,8 +1387,8 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
           <div id="jelly-stage-day-intro" className="h-[24svh] w-full" aria-hidden="true" />
         </div>
         {DAY.map((d, i) => (
-          <section key={d.time} id={`jelly-day-${i}`} className="relative flex min-h-[92svh] flex-col items-center overflow-hidden px-4 pt-20 text-center">
-            <div className="relative z-10 max-w-xl">
+          <section key={d.time} id={`jelly-day-${i}`} className={`relative flex min-h-[92svh] flex-col items-center overflow-hidden px-4 pt-20 text-center ${i % 2 ? "md:items-end md:text-right" : "md:items-start md:text-left"}`}>
+            <div className="relative z-10 max-w-xl md:px-10">
               <p className="jelly-display mx-auto mb-6 w-fit max-w-full rounded-full px-6 py-3 text-white shadow-2xl" style={{ background: "var(--deep)" }}>{d.prompt}</p>
               <h3 className="jelly-display mb-3 text-4xl md:text-5xl">{d.title}</h3>
               <p className="jelly-copy text-lg font-semibold opacity-85">{d.body}</p>
@@ -1461,7 +1496,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         <section id="jelly-approval" className="relative flex flex-col items-center px-4 pt-20 pb-12 text-center">
           {sectionHead("You stay in control", "Nothing goes out without your approval", "Review each request and decide with one tap. Try it:")}
           <div id="jelly-stage-approval" className="h-[28svh] w-full" aria-hidden="true" />
-          <div className="jelly-card relative z-30 w-full max-w-md rounded-[2.5rem] p-8">
+          <div className="jelly-card relative z-30 w-full max-w-md rounded-[2.5rem] p-8 lg:ml-[8%] lg:self-start">
             <p className="text-lg font-extrabold">{APPROVALS[approval]}</p>
             {approvalMsg ? (
               <>
@@ -1483,7 +1518,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
             {sectionHead("Simple pricing", "One price. Everything included.", "Start free. Upgrade when your business is ready.")}
           </div>
           <div id="jelly-stage-pricing" className="h-[28svh] w-full" aria-hidden="true" />
-          <div className="relative z-30 mx-auto grid max-w-4xl gap-8 md:grid-cols-2">
+          <div className="relative z-30 mx-auto grid max-w-4xl gap-8 md:grid-cols-2 lg:mr-auto lg:ml-[3%] lg:max-w-3xl">
             <div className="jelly-card relative flex flex-col rounded-[3rem] p-9">
               <h3 className="jelly-display mb-2 text-3xl">Free</h3>
               <p className="mb-6 font-semibold opacity-80">Try your card before you pay</p>
@@ -1520,7 +1555,7 @@ export default function JellyHome({ whatsappUrl }: { whatsappUrl: string }) {
         <section id="jelly-faq" className="relative px-4 pt-20 pb-14">
           {sectionHead("Questions, answered", "Questions? Good.")}
           <div id="jelly-stage-faq" className="h-[28svh] w-full" aria-hidden="true" />
-          <div className="relative z-30 mx-auto max-w-2xl space-y-4">
+          <div className="relative z-30 mx-auto max-w-2xl space-y-4 lg:mr-[5%] lg:ml-auto">
             {FAQS.map((f, i) => (
               <div key={f.q} className="jelly-card overflow-hidden rounded-[2rem]">
                 <button onClick={() => setFaqOpen(faqOpen === i ? -1 : i)}

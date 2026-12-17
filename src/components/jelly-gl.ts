@@ -15,6 +15,7 @@ export type GLEntity = {
   feature: number; featureScale: number;
   eyeY: number; happy: number; blink: number; eyeSqueeze: number;
   glyph: string; droplets: number; seed: number;
+  object: number; prevObject: number; objectMix: number; faceScale: number;
   radii: Float32Array; // 72 radial profile values
 };
 
@@ -43,6 +44,7 @@ uniform vec4 uColor[${MAX_ENT}];  // rgb 0..1, droplets flag
 uniform vec4 uParam[${MAX_ENT}];  // sx, sy, rot, featureScale
 uniform vec4 uEye[${MAX_ENT}];    // eyeY, happy, blink, eyeSqueeze
 uniform vec4 uFeat[${MAX_ENT}];   // featureId, seed, glyphCell, unused
+uniform vec4 uObj[${MAX_ENT}];    // objectId, prevObjectId, objectMix, faceScale
 uniform sampler2D uProfile;       // 72 x MAX_ENT radial profile, byte encoded
 uniform sampler2D uWord;          // giant word alpha mask
 uniform vec4 uWordBox;            // cx, cy, width, height (css px)
@@ -84,6 +86,261 @@ float profileAt(float idx, float theta){
   return mix(a, b, f) * 1.8; // byte encoded: value = radii / 1.8
 }
 
+
+float sdTri(vec2 p, vec2 a, vec2 b, vec2 c){
+  vec2 e0 = b - a, e1 = c - b, e2 = a - c;
+  vec2 v0 = p - a, v1 = p - b, v2 = p - c;
+  vec2 pq0 = v0 - e0 * clamp(dot(v0, e0) / dot(e0, e0), 0.0, 1.0);
+  vec2 pq1 = v1 - e1 * clamp(dot(v1, e1) / dot(e1, e1), 0.0, 1.0);
+  vec2 pq2 = v2 - e2 * clamp(dot(v2, e2) / dot(e2, e2), 0.0, 1.0);
+  float s = sign(e0.x * e2.y - e0.y * e2.x);
+  vec2 d = min(min(vec2(dot(pq0, pq0), s * (v0.x * e0.y - v0.y * e0.x)),
+                   vec2(dot(pq1, pq1), s * (v1.x * e1.y - v1.y * e1.x))),
+               vec2(dot(pq2, pq2), s * (v2.x * e2.y - v2.y * e2.x)));
+  return -sqrt(d.x) * sign(d.y);
+}
+
+/* Full object silhouettes in R units (y down). The body IS the object. */
+float objectSDF(float id, vec2 p){
+  if (id < 0.5) return length(p) - 1.0;                                   // sphere
+  if (id < 1.5){                                                          // hardhat
+    float dome = max(sdCircle(p - vec2(0.0, 0.18), 0.92), p.y - 0.18);
+    float brim = sdRoundBox(p - vec2(0.0, 0.26), vec2(1.06, 0.13), 0.12);
+    float ridge = sdRoundBox(p - vec2(0.0, -0.70), vec2(0.17, 0.24), 0.14);
+    return smin(smin(dome, brim, 0.10), ridge, 0.10);
+  }
+  if (id < 2.5){                                                          // camera
+    float body = sdRoundBox(p - vec2(0.0, 0.10), vec2(1.08, 0.80), 0.24);
+    float finder = sdRoundBox(p - vec2(-0.42, -0.80), vec2(0.36, 0.20), 0.12);
+    float shutter = sdCircle(p - vec2(0.64, -0.76), 0.14);
+    return smin(smin(body, finder, 0.10), shutter, 0.08);
+  }
+  if (id < 3.5){                                                          // scissors
+    float b1 = sdSegment(p, vec2(0.0, 0.08), vec2(-0.58, -1.0)) - 0.14;
+    float b2 = sdSegment(p, vec2(0.0, 0.08), vec2(0.58, -1.0)) - 0.14;
+    float h1 = abs(sdCircle(p - vec2(-0.52, 0.74), 0.30)) - 0.115;
+    float h2 = abs(sdCircle(p - vec2(0.52, 0.74), 0.30)) - 0.115;
+    float c1 = sdSegment(p, vec2(0.0, 0.08), vec2(-0.46, 0.52)) - 0.11;
+    float c2 = sdSegment(p, vec2(0.0, 0.08), vec2(0.46, 0.52)) - 0.11;
+    return smin(smin(smin(b1, b2, 0.10), smin(h1, h2, 0.08), 0.10), smin(c1, c2, 0.08), 0.10);
+  }
+  if (id < 4.5){                                                          // tooth
+    float crown = sdEllipse(p - vec2(0.0, -0.28), vec2(0.88, 0.72));
+    float r1 = sdEllipse(p - vec2(-0.44, 0.52), vec2(0.36, 0.58));
+    float r2 = sdEllipse(p - vec2(0.44, 0.52), vec2(0.36, 0.58));
+    return smin(crown, smin(r1, r2, 0.16), 0.20);
+  }
+  if (id < 5.5){                                                          // wedding arch
+    float outer = sdRoundBox(p, vec2(0.88, 0.98), 0.36);
+    float inner = sdRoundBox(p - vec2(0.0, 0.36), vec2(0.52, 0.68), 0.30);
+    return max(outer, -inner);
+  }
+  if (id < 6.5) return length(p) - 1.0;                                   // vinyl disc
+  if (id < 7.5){                                                          // mehndi cone
+    float top = sdCircle(p - vec2(0.0, -0.32), 0.78);
+    float cone = sdTri(p, vec2(-0.62, -0.02), vec2(0.62, -0.02), vec2(0.0, 1.20));
+    return smin(top, cone, 0.16);
+  }
+  if (id < 8.5) return sdRoundBox(p, vec2(0.74, 1.02), 0.20);            // digital card
+  if (id < 9.5){                                                          // dumbbell
+    float hub = sdCircle(p, 0.50);
+    float bar = sdSegment(p, vec2(-0.95, 0.0), vec2(0.95, 0.0)) - 0.15;
+    float p1 = sdRoundBox(p - vec2(-0.74, 0.0), vec2(0.17, 0.64), 0.10);
+    float p2 = sdRoundBox(p - vec2(0.74, 0.0), vec2(0.17, 0.64), 0.10);
+    float p3 = sdRoundBox(p - vec2(-1.0, 0.0), vec2(0.12, 0.46), 0.09);
+    float p4 = sdRoundBox(p - vec2(1.0, 0.0), vec2(0.12, 0.46), 0.09);
+    return smin(smin(hub, bar, 0.12), smin(smin(p1, p2, 0.08), smin(p3, p4, 0.08), 0.08), 0.10);
+  }
+  if (id < 10.5){                                                         // open book
+    vec2 lp = rotm(0.10) * (p - vec2(-0.52, 0.02));
+    vec2 rp = rotm(-0.10) * (p - vec2(0.52, 0.02));
+    float book = smin(sdRoundBox(lp, vec2(0.54, 0.74), 0.10),
+                      sdRoundBox(rp, vec2(0.54, 0.74), 0.10), 0.10);
+    return max(book, -sdCircle(p - vec2(0.0, -0.82), 0.24));
+  }
+  if (id < 11.5){                                                         // cloche
+    float dome = max(sdCircle(p - vec2(0.0, 0.38), 1.0), p.y - 0.38);
+    float knob = sdCircle(p - vec2(0.0, -0.72), 0.17);
+    float stem = sdSegment(p, vec2(0.0, -0.62), vec2(0.0, -0.30)) - 0.07;
+    float tray = sdRoundBox(p - vec2(0.0, 0.54), vec2(1.12, 0.10), 0.09);
+    return smin(smin(dome, knob, 0.10), smin(stem, tray, 0.08), 0.10);
+  }
+  if (id < 12.5){                                                         // dress
+    float halfW = 0.30 + 0.68 * clamp((p.y + 0.35) / 1.30, 0.0, 1.0);
+    float skirt = max(max(abs(p.x) - halfW, -0.35 - p.y), p.y - 0.95) ;
+    float bodice = sdRoundBox(p - vec2(0.0, -0.55), vec2(0.34, 0.32), 0.14);
+    return smin(skirt * 0.85, bodice, 0.12);
+  }
+  if (id < 13.5){                                                         // gem
+    float top = -0.58 - p.y;
+    float upper = abs(p.x) - 0.98 + 0.30 * max(0.0, -p.y - 0.05);
+    float lower = (abs(p.x) * 1.10 + (p.y + 0.05) * 0.98 - 1.06) / 1.47;
+    return max(top, max(upper, lower));
+  }
+  if (id < 14.5){                                                         // house
+    float walls = sdRoundBox(p - vec2(0.0, 0.34), vec2(0.82, 0.62), 0.08);
+    float roof = sdTri(p, vec2(-1.08, -0.16), vec2(1.08, -0.16), vec2(0.0, -1.04));
+    float chimney = sdRoundBox(p - vec2(0.62, -0.70), vec2(0.14, 0.32), 0.05);
+    return smin(smin(walls, roof, 0.08), chimney, 0.06);
+  }
+  if (id < 15.5){                                                         // medical cross
+    float v = sdRoundBox(p, vec2(0.40, 0.98), 0.20);
+    float hz = sdRoundBox(p, vec2(0.98, 0.40), 0.20);
+    return smin(v, hz, 0.10);
+  }
+  if (id < 16.5){                                                         // bulb
+    float glass = sdCircle(p - vec2(0.0, -0.22), 0.84);
+    float neck = sdRoundBox(p - vec2(0.0, 0.60), vec2(0.36, 0.24), 0.10);
+    float base = sdRoundBox(p - vec2(0.0, 0.88), vec2(0.30, 0.16), 0.07);
+    return smin(smin(glass, neck, 0.14), base, 0.08);
+  }
+  if (id < 17.5){                                                         // lipstick
+    float tube = sdRoundBox(p - vec2(0.0, 0.45), vec2(0.44, 0.58), 0.10);
+    float tip = sdRoundBox(p - vec2(0.0, -0.52), vec2(0.35, 0.50), 0.08);
+    tip = max(tip, -0.98 - 0.55 * p.x - p.y);
+    return smin(tube, tip, 0.08);
+  }
+  if (id < 18.5){                                                         // map pin
+    float head = sdCircle(p - vec2(0.0, -0.25), 0.85);
+    float tip = sdTri(p, vec2(-0.55, 0.28), vec2(0.55, 0.28), vec2(0.0, 1.22));
+    return smin(head, tip, 0.16);
+  }
+  if (id < 19.5){                                                         // lotus
+    float c = sdEllipse(p - vec2(0.0, -0.22), vec2(0.44, 0.80));
+    vec2 l = rotm(0.65) * (p - vec2(-0.58, 0.08));
+    vec2 r = rotm(-0.65) * (p - vec2(0.58, 0.08));
+    float side = smin(sdEllipse(l, vec2(0.36, 0.68)), sdEllipse(r, vec2(0.36, 0.68)), 0.14);
+    float base = sdEllipse(p - vec2(0.0, 0.66), vec2(0.95, 0.34));
+    return smin(smin(c, side, 0.16), base, 0.14);
+  }
+  return length(p) - 0.46;                                                // glyph blob
+}
+
+/* Detail overlay painted on the object (lines, lens, door, facets...). */
+vec4 objectDetail(float id, vec2 p, vec3 base, float time){
+  vec3 ink = vec3(0.14, 0.07, 0.03);
+  vec3 white = vec3(0.98);
+  float a = 0.0; vec3 col = white;
+  if (id > 0.5 && id < 1.5){           // hardhat brim + ridge shading
+    float brim = sdRoundBox(p - vec2(0.0, 0.26), vec2(1.06, 0.13), 0.12);
+    float ridge = sdRoundBox(p - vec2(0.0, -0.70), vec2(0.17, 0.24), 0.14);
+    a = smoothstep(0.02, -0.02, min(brim, ridge)) * 0.38;
+    col = mix(base, vec3(1.0), 0.45);
+  } else if (id > 1.5 && id < 2.5){    // camera lens + flash
+    float ring = abs(sdCircle(p - vec2(0.0, 0.42), 0.30)) - 0.05;
+    float pupil = sdCircle(p - vec2(0.0, 0.42), 0.16);
+    float flash = sdCircle(p - vec2(0.72, -0.42), 0.09);
+    float m = min(ring, pupil);
+    a = smoothstep(0.02, -0.02, m);
+    col = ink;
+    float glint = sdCircle(p - vec2(-0.06, 0.35), 0.05);
+    col = mix(col, white, smoothstep(0.015, -0.015, glint));
+    a = max(a, smoothstep(0.015, -0.015, flash));
+    col = mix(col, vec3(1.0, 0.96, 0.80), smoothstep(0.015, -0.015, flash));
+  } else if (id > 2.5 && id < 3.5){    // scissors pivot
+    a = smoothstep(0.015, -0.015, sdCircle(p - vec2(0.0, 0.08), 0.09));
+    col = white;
+  } else if (id > 3.5 && id < 4.5){    // tooth shine
+    a = smoothstep(0.05, -0.05, sdEllipse(p - vec2(-0.38, -0.55), vec2(0.20, 0.12))) * 0.55;
+  } else if (id > 4.5 && id < 5.5){    // arch flowers + hanging gem
+    float f = min(sdCircle(p - vec2(-0.70, -0.78), 0.11),
+              min(sdCircle(p - vec2(0.70, -0.78), 0.11), sdCircle(p - vec2(0.0, -0.92), 0.12)));
+    a = smoothstep(0.015, -0.015, f);
+    col = vec3(1.0, 0.55, 0.70);
+    vec2 gp = abs(p - vec2(0.0, -0.18));
+    float gem = (gp.x + gp.y) - 0.14;
+    float ga = smoothstep(0.015, -0.015, gem);
+    col = mix(col, white, ga); a = max(a, ga);
+    float string = sdSegment(p, vec2(0.0, -0.34), vec2(0.0, -0.26)) - 0.015;
+    a = max(a, smoothstep(0.01, -0.01, string) * 0.8);
+  } else if (id > 5.5 && id < 6.5){    // vinyl grooves
+    float g = min(abs(length(p) - 0.78), min(abs(length(p) - 0.62), abs(length(p) - 0.46))) - 0.018;
+    a = smoothstep(0.012, -0.012, g) * 0.30;
+    col = ink;
+  } else if (id > 6.5 && id < 7.5){    // henna dots
+    float dts = min(sdCircle(p - vec2(-0.30, 0.28), 0.05),
+                min(sdCircle(p - vec2(0.30, 0.28), 0.05),
+                min(sdCircle(p - vec2(0.0, 0.52), 0.05), sdCircle(p - vec2(0.0, 0.80), 0.04))));
+    a = smoothstep(0.012, -0.012, dts) * 0.85;
+  } else if (id > 8.5 && id < 9.5){    // dumbbell plate stripes
+    float st = min(sdRoundBox(p - vec2(-0.74, 0.0), vec2(0.05, 0.55), 0.04),
+                   sdRoundBox(p - vec2(0.74, 0.0), vec2(0.05, 0.55), 0.04));
+    a = smoothstep(0.015, -0.015, st) * 0.55;
+  } else if (id > 9.5 && id < 10.5){   // book spine + lines
+    float spine = sdSegment(p, vec2(0.0, -0.55), vec2(0.0, 0.68)) - 0.018;
+    float lines = min(
+      min(sdSegment(p, vec2(-0.78, 0.22), vec2(-0.24, 0.22)),
+          sdSegment(p, vec2(0.24, 0.22), vec2(0.78, 0.22))),
+      min(sdSegment(p, vec2(-0.78, 0.42), vec2(-0.24, 0.42)),
+          sdSegment(p, vec2(0.24, 0.42), vec2(0.78, 0.42)))) - 0.016;
+    a = smoothstep(0.012, -0.012, min(spine, lines)) * 0.45;
+    col = ink;
+  } else if (id > 10.5 && id < 11.5){  // cloche tray shine
+    a = smoothstep(0.015, -0.015, sdRoundBox(p - vec2(0.0, 0.54), vec2(1.12, 0.045), 0.04)) * 0.5;
+  } else if (id > 11.5 && id < 12.5){  // hanger hook + waist band
+    float hook = abs(sdCircle(p - vec2(0.0, -1.02), 0.16)) - 0.035;
+    hook = max(hook, -(p.y + 0.98));
+    float stem = sdSegment(p, vec2(0.0, -0.90), vec2(0.0, -0.78)) - 0.03;
+    float band = sdRoundBox(p - vec2(0.0, -0.30), vec2(0.36, 0.07), 0.06);
+    a = smoothstep(0.012, -0.012, min(min(hook, stem), band));
+  } else if (id > 12.5 && id < 13.5){  // gem facets
+    float facet = min(sdSegment(p, vec2(-0.34, -0.10), vec2(0.0, 0.92)),
+                  min(sdSegment(p, vec2(0.34, -0.10), vec2(0.0, 0.92)),
+                      sdSegment(p, vec2(-0.92, -0.10), vec2(0.92, -0.10)))) - 0.016;
+    a = smoothstep(0.012, -0.012, facet) * 0.40;
+    col = ink;
+    float topFace = sdRoundBox(p - vec2(0.0, -0.36), vec2(0.62, 0.16), 0.06);
+    float ta = smoothstep(0.02, -0.02, topFace) * 0.35;
+    col = mix(col, white, ta); a = max(a, ta);
+  } else if (id > 13.5 && id < 14.5){  // house door + windows
+    float door = sdRoundBox(p - vec2(0.0, 0.68), vec2(0.17, 0.28), 0.14);
+    float win = min(sdRoundBox(p - vec2(-0.48, 0.28), vec2(0.14, 0.14), 0.04),
+                    sdRoundBox(p - vec2(0.48, 0.28), vec2(0.14, 0.14), 0.04));
+    a = smoothstep(0.015, -0.015, door);
+    col = mix(base, ink, 0.45);
+    float wa = smoothstep(0.015, -0.015, win);
+    col = mix(col, vec3(1.0, 0.95, 0.78), wa); a = max(a, wa);
+  } else if (id > 14.5 && id < 15.5){  // white cross inset
+    float v = sdRoundBox(p, vec2(0.22, 0.72), 0.14);
+    float hz = sdRoundBox(p, vec2(0.72, 0.22), 0.14);
+    a = smoothstep(0.02, -0.02, smin(v, hz, 0.08)) * 0.92;
+  } else if (id > 15.5 && id < 16.5){  // bulb filament + base + rays
+    float fil = min(sdSegment(p, vec2(-0.16, 0.28), vec2(0.0, 0.02)),
+                    sdSegment(p, vec2(0.0, 0.02), vec2(0.16, 0.28))) - 0.028;
+    float baseCap = sdRoundBox(p - vec2(0.0, 0.82), vec2(0.32, 0.20), 0.07);
+    a = smoothstep(0.012, -0.012, fil) * 0.8;
+    col = vec3(0.85, 0.45, 0.05);
+    float ba = smoothstep(0.015, -0.015, baseCap);
+    col = mix(col, ink, ba * 0.75); a = max(a, ba);
+    float rays = 1e5;
+    for (int k = 0; k < 5; k++){
+      float ang = -0.75 + float(k) * 0.375;
+      vec2 dir = vec2(sin(ang), -cos(ang));
+      rays = min(rays, sdSegment(p, vec2(0.0, -0.22) + dir * 1.02, vec2(0.0, -0.22) + dir * 1.22));
+    }
+    float ra = smoothstep(0.012, -0.012, rays - 0.035) * 0.9;
+    col = mix(col, vec3(1.0, 0.90, 0.55), ra); a = max(a, ra);
+  } else if (id > 16.5 && id < 17.5){  // lipstick tip + gold band
+    float tip = sdRoundBox(p - vec2(0.0, -0.52), vec2(0.35, 0.50), 0.08);
+    tip = max(tip, -0.98 - 0.55 * p.x - p.y);
+    a = smoothstep(0.015, -0.015, tip);
+    col = vec3(1.0, 0.24, 0.44);
+    float band = sdRoundBox(p - vec2(0.0, -0.02), vec2(0.45, 0.09), 0.05);
+    float ba = smoothstep(0.015, -0.015, band);
+    col = mix(col, vec3(0.98, 0.78, 0.25), ba); a = max(a, ba);
+  } else if (id > 17.5 && id < 18.5){  // pin inner disc
+    a = smoothstep(0.02, -0.02, sdCircle(p - vec2(0.0, -0.25), 0.58)) * 0.30;
+  } else if (id > 18.5 && id < 19.5){  // lotus petal lines
+    float lines = min(sdSegment(p, vec2(0.0, -0.85), vec2(0.0, 0.45)),
+                  min(sdSegment(p, vec2(-0.72, -0.35), vec2(-0.25, 0.50)),
+                      sdSegment(p, vec2(0.72, -0.35), vec2(0.25, 0.50)))) - 0.016;
+    a = smoothstep(0.012, -0.012, lines) * 0.30;
+    col = ink;
+  }
+  return vec4(col, a);
+}
+
+
 vec4 wordSample(vec2 px, vec2 offset){
   vec2 p = px + offset - uWordBox.xy;
   p = rotm(-uWordRot) * p;
@@ -103,7 +360,7 @@ void main(){
     float R = ent.z;
     if (R < 1.0 || ent.w <= 0.003) continue;
     vec2 dxy = px - ent.xy;
-    if (length(dxy) > R * 2.1) continue;
+    if (length(dxy) > R * 2.3) continue;
     vec4 par = uParam[i];
     vec3 base = uColor[i].rgb;
     float seed = uFeat[i].y;
@@ -113,9 +370,13 @@ void main(){
     vec2 qs = vec2(q.x / par.x, q.y / par.y);
     float len = length(qs);
     float theta = atan(qs.y, qs.x);
-    float prof = profileAt(float(i), theta);
-    float d = (len - R * prof) * min(par.x, par.y);
-    if (uFeat[i].x < 13.5) d = max(d, (q.y - R * 1.02) * 0.85); // soft mochi seat
+    vec4 obj = uObj[i];
+    vec2 op = qs / R;
+    float omix = smoothstep(0.0, 1.0, clamp(obj.z, 0.0, 1.0));
+    float dObj = mix(objectSDF(obj.y, op), objectSDF(obj.x, op), omix);
+    float wob = sin(3.0 * theta + uTime * 1.9) * 0.012 + sin(5.0 * theta - uTime * 1.5) * 0.009;
+    float d = (dObj - wob) * R * min(par.x, par.y);
+    if (obj.x < 0.5) d = max(d, (q.y - R * 1.02) * 0.85); // soft mochi seat, sphere only
 
     // satellite droplets as metaballs (main character)
     if (uColor[i].a > 0.5){
@@ -381,53 +642,59 @@ void main(){
     }
     layer.rgb = mix(layer.rgb, featCol, featA * clamp(fs, 0.0, 1.0));
     layer.a = max(layer.a, featA * ent.w * clamp(fs, 0.0, 1.0));
+    vec4 detPrev = objectDetail(obj.y, op, base, uTime);
+    vec4 detCur = objectDetail(obj.x, op, base, uTime);
+    vec4 det = vec4(mix(detPrev.rgb, detCur.rgb, omix), mix(detPrev.a, detCur.a, omix));
+    layer.rgb = mix(layer.rgb, det.rgb, det.a * clamp(fs, 0.0, 1.0));
+    layer.a = max(layer.a, det.a * ent.w * clamp(fs, 0.0, 1.0));
 
     // ---- cute face: big glossy eyes low-centre, blush, tiny mouth ----
     vec4 eye = uEye[i];
-    float eyeBase = eye.x + (fid < 13.5 ? 0.08 : 0.0);
-    if (fid < 13.5){
+    float eyeBase = eye.x + (obj.x < 19.5 ? 0.08 : 0.0);
+    float fsc = max(obj.w, 0.5);
+    if (obj.x < 19.5){
       for (int sIdx = 0; sIdx < 2; sIdx++){
         float side = sIdx == 0 ? -1.0 : 1.0;
         float blush = smoothstep(R * 0.17, 0.0,
-          sdEllipse(q - vec2(side * R * 0.47, (eyeBase + 0.30) * R), vec2(R * 0.15, R * 0.09)));
+          sdEllipse(q - vec2(side * R * 0.47 * fsc, (eyeBase + 0.30 * fsc) * R), vec2(R * 0.15 * fsc, R * 0.09 * fsc)));
         layer.rgb = mix(layer.rgb, vec3(1.0, 0.43, 0.55), blush * (0.30 + eye.y * 0.35));
       }
     }
     float open = max(0.1, (1.0 - eye.z * 0.9) * (1.0 - eye.w * 0.9));
     for (int sIdx = 0; sIdx < 2; sIdx++){
       float side = sIdx == 0 ? -1.0 : 1.0;
-      vec2 ep = q - vec2(side * R * 0.26, eyeBase * R);
+      vec2 ep = q - vec2(side * R * 0.26 * fsc, eyeBase * R);
       float eyeD;
       if (eye.y > 0.4){ // happy arc
-        float arc = abs(sdCircle(ep - vec2(0.0, R * 0.07), R * 0.15)) - R * 0.026;
-        arc = max(arc, ep.y - R * 0.07);
+        float arc = abs(sdCircle(ep - vec2(0.0, R * 0.07 * fsc), R * 0.15 * fsc)) - R * 0.026 * fsc;
+        arc = max(arc, ep.y - R * 0.07 * fsc);
         eyeD = arc;
       } else {
-        eyeD = sdEllipse(ep, vec2(R * 0.105, R * 0.17 * open));
+        eyeD = sdEllipse(ep, vec2(R * 0.105 * fsc, R * 0.17 * fsc * open));
       }
       float eyeA = smoothstep(1.3, -1.3, eyeD);
       layer.rgb = mix(layer.rgb, ink, eyeA);
       layer.a = max(layer.a, eyeA * ent.w);
       if (eye.y <= 0.4){
-        vec2 hp = ep - vec2(-R * 0.012, -R * 0.078 * open);
-        float hl = sdRoundBox(hp, vec2(R * 0.033, R * 0.033), R * 0.010);
+        vec2 hp = ep - vec2(-R * 0.012 * fsc, -R * 0.078 * fsc * open);
+        float hl = sdRoundBox(hp, vec2(R * 0.033 * fsc, R * 0.033 * fsc), R * 0.010);
         layer.rgb = mix(layer.rgb, vec3(1.0), smoothstep(1.0, -1.0, hl) * 0.95);
-        float spark = sdCircle(ep - vec2(R * 0.04, R * 0.06 * open), R * 0.022);
+        float spark = sdCircle(ep - vec2(R * 0.04 * fsc, R * 0.06 * fsc * open), R * 0.022 * fsc);
         layer.rgb = mix(layer.rgb, vec3(1.0), smoothstep(1.0, -1.0, spark) * 0.9);
       }
     }
-    if (fid < 13.5){
-      vec2 mp = q - vec2(0.0, (eyeBase + 0.34) * R);
+    if (obj.x < 19.5){
+      vec2 mp = q - vec2(0.0, (eyeBase + 0.34 * fsc) * R);
       if (eye.y > 0.65){ // open happy smile with tongue
-        float mouth = max(sdCircle(mp, R * 0.11), -mp.y);
+        float mouth = max(sdCircle(mp, R * 0.11 * fsc), -mp.y);
         float mouthA = smoothstep(1.3, -1.3, mouth);
         layer.rgb = mix(layer.rgb, vec3(0.36, 0.14, 0.06), mouthA);
         layer.a = max(layer.a, mouthA * ent.w);
-        float tongue = sdEllipse(mp - vec2(0.0, R * 0.07), vec2(R * 0.06, R * 0.04));
+        float tongue = sdEllipse(mp - vec2(0.0, R * 0.07 * fsc), vec2(R * 0.06 * fsc, R * 0.04 * fsc));
         layer.rgb = mix(layer.rgb, vec3(1.0, 0.56, 0.66), smoothstep(1.2, -1.2, tongue));
       } else {
-        float smile = abs(sdCircle(mp - vec2(0.0, -R * 0.05), R * 0.11)) - R * 0.024;
-        smile = max(smile, -(mp.y + R * 0.05));
+        float smile = abs(sdCircle(mp - vec2(0.0, -R * 0.05 * fsc), R * 0.11 * fsc)) - R * 0.024 * fsc;
+        smile = max(smile, -(mp.y + R * 0.05 * fsc));
         float smileA = smoothstep(1.3, -1.3, smile);
         layer.rgb = mix(layer.rgb, ink, smileA);
         layer.a = max(layer.a, smileA * ent.w);
@@ -503,7 +770,7 @@ export class JellyGL {
     gl.enableVertexAttribArray(aPos);
     gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
     for (const name of ["uRes", "uTime", "uCount", "uEnt", "uColor", "uParam", "uEye", "uFeat",
-      "uProfile", "uWord", "uWordBox", "uWordColor", "uWordRot", "uGlyph"]) {
+      "uProfile", "uWord", "uWordBox", "uWordColor", "uWordRot", "uGlyph", "uObj"]) {
       this.loc[name] = gl.getUniformLocation(prog, name);
     }
     const makeTex = () => {
@@ -614,12 +881,14 @@ export class JellyGL {
     const par = new Float32Array(MAX_ENT * 4);
     const eye = new Float32Array(MAX_ENT * 4);
     const feat = new Float32Array(MAX_ENT * 4);
+    const objArr = new Float32Array(MAX_ENT * 4);
     list.forEach((e, i) => {
       ent.set([e.cx, e.cy, e.r, e.alpha], i * 4);
       col.set([e.color[0] / 255, e.color[1] / 255, e.color[2] / 255, e.droplets], i * 4);
       par.set([e.sx, e.sy, e.rot, e.featureScale], i * 4);
       eye.set([e.eyeY, e.happy, e.blink, e.eyeSqueeze], i * 4);
       feat.set([e.feature, e.seed, e.glyph ? glyphs.indexOf(e.glyph) : -1, 0], i * 4);
+      objArr.set([e.object, e.prevObject, e.objectMix, e.faceScale], i * 4);
     });
     gl.useProgram(this.prog);
     gl.uniform2f(this.loc.uRes, w, h);
@@ -630,6 +899,7 @@ export class JellyGL {
     gl.uniform4fv(this.loc.uParam, par);
     gl.uniform4fv(this.loc.uEye, eye);
     gl.uniform4fv(this.loc.uFeat, feat);
+    gl.uniform4fv(this.loc.uObj, objArr);
     const wordW = Math.min(w * 0.98, word.size * Math.max(1, word.text.length * 0.60) * 1.06);
     gl.uniform4f(this.loc.uWordBox, word.x, word.y, wordW, word.size * 1.28);
     gl.uniform3f(this.loc.uWordColor, word.color[0] / 255, word.color[1] / 255, word.color[2] / 255);
