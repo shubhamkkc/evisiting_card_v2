@@ -12,7 +12,7 @@
 // QR, install-app (PWA), save contact (vCard), card views, click
 // tracking and a sticky mobile action bar.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -74,6 +74,7 @@ const isHex = (v?: string | null) => Boolean(v && /^#[0-9a-fA-F]{6}$/.test(v));
 /** Cute jelly mascot: pure SVG + CSS, drag-to-play with spring-back. */
 function JellyMascot({ color, size = 92 }: { color: string; size?: number }) {
   const ref = useRef<HTMLDivElement>(null);
+  const uid = useId().replace(/:/g, "");
   const drag = useRef<{ x: number; y: number; dx: number; dy: number } | null>(null);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
@@ -115,17 +116,25 @@ function JellyMascot({ color, size = 92 }: { color: string; size?: number }) {
       onPointerLeave={() => { if (!dragging) onUp(); }}
     >
       <svg viewBox="0 0 120 120" className="t8-bob h-full w-full" aria-hidden="true">
-        <ellipse cx="60" cy="108" rx="34" ry="7" fill="rgba(43,22,8,.18)" />
-        <path d="M22 92 C16 58 30 26 60 24 C90 26 104 58 98 92 C96 102 86 106 60 106 C34 106 24 102 22 92 Z" fill={color} />
-        <path d="M34 44 C40 32 52 28 60 28 C46 34 40 44 38 58 C34 52 32 48 34 44 Z" fill="rgba(255,255,255,.45)" />
-        <path d="M60 24 C58 14 64 8 72 6 C70 14 66 20 60 24 Z" fill="#3FA34D" />
-        <circle cx="46" cy="66" r="7" fill="#2B1608" />
-        <circle cx="74" cy="66" r="7" fill="#2B1608" />
-        <circle cx="48.5" cy="63.5" r="2.4" fill="#fff" />
-        <circle cx="76.5" cy="63.5" r="2.4" fill="#fff" />
-        <ellipse cx="34" cy="78" rx="7" ry="4.5" fill="rgba(255,120,150,.55)" />
-        <ellipse cx="86" cy="78" rx="7" ry="4.5" fill="rgba(255,120,150,.55)" />
-        <path d="M52 79 Q60 86 68 79" stroke="#2B1608" strokeWidth="3.5" fill="none" strokeLinecap="round" />
+        <defs>
+          <radialGradient id={uid + "-body"} cx="30%" cy="20%" r="85%">
+            <stop offset="0" stopColor="white" stopOpacity=".88" />
+            <stop offset=".38" stopColor={color} stopOpacity=".85" />
+            <stop offset="1" stopColor={color} />
+          </radialGradient>
+          <linearGradient id={uid + "-gloss"} x2=".4" y2="1">
+            <stop stopColor="white" stopOpacity=".88" />
+            <stop offset="1" stopColor="white" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <ellipse cx="60" cy="109" rx="36" ry="5" fill={color} opacity=".22" />
+        <path d="M14 79 C8 46 30 15 60 16 C92 15 113 45 106 80 C103 100 83 105 60 105 C34 105 17 101 14 79 Z" fill={`url(#${uid}-body)`} stroke={color} strokeWidth="1.5" />
+        <path d="M24 52 C27 33 43 23 61 24 C45 28 34 39 31 53 Q27 60 24 52Z" fill={`url(#${uid}-gloss)`} />
+        <ellipse cx="45" cy="62" rx="4.5" ry="7" fill="#25151c" />
+        <ellipse cx="75" cy="62" rx="4.5" ry="7" fill="#25151c" />
+        <path d="M54 76 Q60 82 66 76" stroke="#25151c" strokeWidth="2.8" fill="none" strokeLinecap="round" />
+        <ellipse cx="33" cy="75" rx="6" ry="3" fill="white" opacity=".36" />
+        <ellipse cx="87" cy="75" rx="6" ry="3" fill="white" opacity=".36" />
       </svg>
     </div>
   );
@@ -335,7 +344,7 @@ export default function Theme8Card({ business, viewCount }: { business: Theme8Bu
     >
       <section className={styles.hero} aria-labelledby="t8-business-name">
         <div className={styles.cover}>
-          {business.coverPhoto && image(business.coverPhoto, `${business.businessName} cover`)}
+          {business.coverPhoto ? image(business.coverPhoto, `${business.businessName} cover`) : <span className={styles.coverWord} aria-hidden="true">{business.category || "HELLO"}</span>}
         </div>
         <div className={styles.identity}>
           <div className={styles.identityTop}>
@@ -345,7 +354,7 @@ export default function Theme8Card({ business, viewCount }: { business: Theme8Bu
               <div className={styles.logo} aria-hidden="true">{business.businessName.trim().charAt(0).toUpperCase()}</div>
             )}
             <div className={styles.mascot}>
-              <JellyMascot color={accent} size={68} />
+              <JellyMascot color={accent} size={132} />
             </div>
           </div>
           {(business.category || business.showCardViews) && (
@@ -381,7 +390,7 @@ export default function Theme8Card({ business, viewCount }: { business: Theme8Bu
         </div>
       </section>
 
-      <div className="space-y-7 px-4 py-6 sm:px-6">
+      <div className="space-y-8 px-4 py-7 sm:px-6">
         {/* QUICK ACTIONS */}
         <section className="flex flex-wrap justify-center gap-2.5" aria-label="Quick actions">
           {quickActions.filter((a) => !["Call", "WhatsApp"].includes(a.label)).map((a) => (
