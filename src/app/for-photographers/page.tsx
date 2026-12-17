@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Camera, Image, Share2, Link2 } from "lucide-react";
 import AutoScrollingIframe from "@/components/AutoScrollingIframe";
+import { growxWhatsAppUrl } from "@/lib/site-config";
 
 export const metadata: Metadata = {
   title: "Digital Business Card for Photographers | GrowX Digital Card",
@@ -26,8 +27,9 @@ export const metadata: Metadata = {
   },
 };
 
-const whatsappUrl =
-  "https://wa.me/918252744799?text=Hi%2C%20I%20am%20a%20photographer%20and%20want%20a%20digital%20business%20card%20for%20my%20studio.";
+const whatsappUrl = growxWhatsAppUrl(
+  "Hi, I am a photographer and want a digital business card for my studio.",
+);
 
 const features = [
   {

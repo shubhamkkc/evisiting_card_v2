@@ -1,5 +1,6 @@
 import JellyHome from "@/components/JellyHome";
 import { jellyFontClasses } from "@/lib/jelly-fonts";
+import { GROWX_WHATSAPP_DISPLAY, growxWhatsAppUrl } from "@/lib/site-config";
 
 const FAQS = [
   ["What exactly is a GrowX Digital Card?", "A single link that holds your phone number, WhatsApp, services, photo gallery and Google Review link. Share it in your Instagram bio, on WhatsApp, or as a QR code at your counter."],
@@ -17,7 +18,7 @@ const jsonLd = {
       name: "GrowX Digitech",
       url: "https://growxdigitech.com",
       sameAs: ["https://www.instagram.com/growxdigitech/"],
-      contactPoint: { "@type": "ContactPoint", telephone: "+91-82527-44799", contactType: "customer support" },
+      contactPoint: { "@type": "ContactPoint", telephone: GROWX_WHATSAPP_DISPLAY, contactType: "customer support" },
     },
     {
       "@type": "Product",
@@ -42,8 +43,7 @@ const jsonLd = {
 };
 
 export default function Home() {
-  const whatsappUrl =
-    "https://wa.me/918252744799?text=Hi%2C%20I%20want%20to%20create%20a%20digital%20business%20card%20for%20my%20business.";
+  const whatsappUrl = growxWhatsAppUrl();
   return (
     <div className={jellyFontClasses}>
       <JellyHome whatsappUrl={whatsappUrl} />

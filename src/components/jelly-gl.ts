@@ -463,20 +463,20 @@ void main(){
     vec2 refrOff = nrm * R * 0.34 * (1.0 - thickCurve * 0.75)
                  + vec2(-2.0 * (px.x - uWordBox.x), 0.0) * 0.16 * (1.0 - thickCurve);
     vec4 wordRefr = wordSample(px, refrOff);
-    float refrAmt = wordRefr.a * (0.22 - thickCurve * 0.18);
+    float refrAmt = wordRefr.a * (0.08 - thickCurve * 0.08); // centre fully occludes word
 
     // Beer-Lambert style absorption: pale thin edges, saturated centre,
     // dark bottom rim grounds the body
-    vec3 pale = mix(base, vec3(1.0), 0.22);
-    vec3 col = mix(pale, base, 0.55 + thickCurve * 0.45);
+    vec3 pale = mix(base, vec3(1.0), 0.10);
+    vec3 col = mix(pale, base, 0.80 + thickCurve * 0.20); // uniform saturation, pink included
     col = mix(col, base * 0.62, smoothstep(0.25, 1.0, q.y / R) * 0.55);
-    col = mix(col, mix(base, vec3(1.0), 0.30), smoothstep(0.2, -0.9, q.y / R) * 0.35);
+    col = mix(col, mix(base, vec3(1.0), 0.18), smoothstep(0.2, -0.9, q.y / R) * 0.18);
     // refracted word darkens/tints through the gel
     col = mix(col, wordRefr.rgb * 0.85 + base * 0.25, clamp(refrAmt, 0.0, 0.8));
 
     // inner lighter core (fake depth)
     float core = smoothstep(R * 0.85, 0.0, length(q - vec2(-R * 0.2, -R * 0.28)));
-    col += vec3(0.16, 0.15, 0.14) * core * (1.0 - thickCurve * 0.4);
+    col += vec3(0.07, 0.07, 0.06) * core * (1.0 - thickCurve * 0.4);
 
     // internal bubbles drifting up, clipped by body
     if (d < 0.0){
@@ -508,7 +508,7 @@ void main(){
     float dash = smoothstep(1.2, -1.2, sdRoundBox(q - vec2(0.0, -R * 0.88), vec2(R * 0.09, R * 0.023), R * 0.02));
     col = mix(col, vec3(1.0), dash * 0.7);
 
-    vec4 layer = vec4(col, bodyA * mix(0.92, 1.0, thickCurve)); // near-opaque settled body, translucent rim only
+    vec4 layer = vec4(col, bodyA * mix(0.97, 1.0, thickCurve)); // settled body opaque, rim only translucent
 
     // ---- feature (drawn in local space, scaled by featureScale) ----
     float fid = uFeat[i].x;
