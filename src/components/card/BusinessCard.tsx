@@ -26,6 +26,7 @@ const Theme4Card = dynamic(() => import("./Theme4Card"));
 const Theme5Card = dynamic(() => import("./Theme5Card"));
 const Theme6Card = dynamic(() => import("./Theme6Card"));
 const Theme7Card = dynamic(() => import("./Theme7Card"));
+const Theme8Card = dynamic(() => import("./Theme8Card"));
 
 // Adjust according to the Prisma schema TS definitions
 interface Business {
@@ -128,6 +129,15 @@ export default function BusinessCard({ business }: { business: Business }) {
     return (
       <div className="w-full">
         <Theme7Card business={business} viewCount={viewCount} />
+      </div>
+    );
+  }
+
+  if (business.theme === 'theme8') {
+    // Theme 8 — Jelly: bubbly card column with its own sticky action bar.
+    return (
+      <div className="w-full">
+        <Theme8Card business={business as any} viewCount={viewCount} />
       </div>
     );
   }
